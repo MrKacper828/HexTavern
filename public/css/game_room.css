@@ -118,6 +118,10 @@
     color: var(--color-brand);
 }
 
+.room-code-copy.is-copied {
+    color: #4cd964;
+}
+
 .dm-notes-btn {
     display: inline-flex;
     align-items: center;
@@ -687,6 +691,15 @@
     filter: brightness(0.96);
 }
 
+.roll-tray-btn:disabled,
+.roll-tray-btn:disabled:hover {
+    opacity: 0.48;
+    cursor: not-allowed;
+    filter: grayscale(0.25);
+    transform: none;
+    box-shadow: none;
+}
+
 /* Log rzutów kośćmi */
 .roll-log-panel {
     padding: 1.25rem 1.375rem;
@@ -744,6 +757,35 @@
 
 .roll-log-list::-webkit-scrollbar-thumb:hover {
     background: var(--color-brand);
+}
+
+.roll-log-list[hidden],
+.roll-log-empty[hidden] {
+    display: none;
+}
+
+.roll-log-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 2.25rem 1.25rem;
+    text-align: center;
+    border-radius: 0.625rem;
+    background: rgba(20, 12, 6, 0.72);
+    border: 0.0625rem dashed rgba(255, 158, 44, 0.28);
+}
+
+.roll-log-empty i {
+    font-size: 1.75rem;
+    color: var(--color-brand);
+    opacity: 0.85;
+}
+
+.roll-log-empty p {
+    margin: 0;
+    font-size: 0.875rem;
+    color: rgba(240, 220, 194, 0.72);
 }
 
 .roll-entry {
@@ -984,6 +1026,10 @@
     color: #9e4b00;
 }
 
+[data-theme="light"] .room-code-copy.is-copied {
+    color: #1e8738;
+}
+
 [data-theme="light"] .dm-notes-btn {
     background: rgba(255, 158, 44, 0.22);
     border-color: rgba(158, 75, 0, 0.45);
@@ -1108,6 +1154,19 @@
     background: #9e4b00;
 }
 
+[data-theme="light"] .roll-log-empty {
+    background: rgba(255, 252, 245, 0.8);
+    border-color: rgba(184, 143, 88, 0.6);
+}
+
+[data-theme="light"] .roll-log-empty i {
+    color: #9e4b00;
+}
+
+[data-theme="light"] .roll-log-empty p {
+    color: rgba(43, 24, 10, 0.75);
+}
+
 /* Responsywność */
 @media (max-width: 68rem) {
     .dice-grid {
@@ -1126,6 +1185,10 @@
 
     .roll-log-list {
         max-height: none;
+    }
+
+    .roll-log-list .roll-entry:nth-child(n + 6) {
+        display: none;
     }
 }
 

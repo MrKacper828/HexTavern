@@ -7,6 +7,12 @@ $safeCampaignName = htmlspecialchars((string) ($campaign['name'] ?? 'Campaign Ta
 $safeRoomCode = htmlspecialchars((string) ($campaign['room_code'] ?? ''), ENT_QUOTES, 'UTF-8');
 $rawDmName = trim((string) ($campaign['dm_username'] ?? $campaign['dm_email'] ?? 'Dungeon Master'));
 $safeDmName = htmlspecialchars($rawDmName !== '' ? $rawDmName : 'Dungeon Master', ENT_QUOTES, 'UTF-8');
+$rawRollerName = $isGuest
+    ? (string) ($userName ?? 'Adventurer')
+    : (($isLoggedIn ?? false)
+        ? (string) ($userName ?? 'Dungeon Master') . ' (DM)'
+        : ($rawDmName !== '' ? $rawDmName : 'Dungeon Master') . ' (DM)');
+$safeRollerName = htmlspecialchars($rawRollerName, ENT_QUOTES, 'UTF-8');
 
 $players = [
     ['name' => 'Lyra Nightshade', 'class_level' => 'Rogue 5', 'ac' => 15, 'hp_current' => 24, 'hp_max' => 28],
@@ -18,13 +24,13 @@ $players = [
 ];
 
 $diceTypes = [
-    ['key' => 'd4', 'label' => 'D4', 'qty' => 0],
-    ['key' => 'd6', 'label' => 'D6', 'qty' => 0],
-    ['key' => 'd8', 'label' => 'D8', 'qty' => 0],
-    ['key' => 'd10', 'label' => 'D10', 'qty' => 0],
-    ['key' => 'd12', 'label' => 'D12', 'qty' => 0],
-    ['key' => 'd20', 'label' => 'D20', 'qty' => 1],
-    ['key' => 'd100', 'label' => 'D100', 'qty' => 0],
+    ['key' => 'd4', 'label' => 'D4', 'sides' => 4, 'qty' => 0],
+    ['key' => 'd6', 'label' => 'D6', 'sides' => 6, 'qty' => 0],
+    ['key' => 'd8', 'label' => 'D8', 'sides' => 8, 'qty' => 0],
+    ['key' => 'd10', 'label' => 'D10', 'sides' => 10, 'qty' => 0],
+    ['key' => 'd12', 'label' => 'D12', 'sides' => 12, 'qty' => 0],
+    ['key' => 'd20', 'label' => 'D20', 'sides' => 20, 'qty' => 1],
+    ['key' => 'd100', 'label' => 'D100', 'sides' => 100, 'qty' => 0],
 ];
 
 $dieSvgShapes = [
@@ -102,7 +108,7 @@ ob_start();
 $navbarContent = ob_get_clean();
 ?>
 
-<main class="table-chamber">
+<main class="table-chamber" data-roller-name="<?= $safeRollerName ?>">
     <div class="table-shell">
         <header class="table-session-bar">
             <div class="session-heading">
@@ -224,7 +230,7 @@ $navbarContent = ob_get_clean();
                             <span class="panel-subtitle">Select quantity &amp; roll</span>
                         </div>
 
-                        <button type="button" class="reset-dice-btn">
+                        <button type="button" id="reset-dice-btn" class="reset-dice-btn">
                             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                             <span>Reset Quantities</span>
                         </button>
@@ -235,11 +241,16 @@ $navbarContent = ob_get_clean();
                             <?php
                             $dieKey = htmlspecialchars((string) $die['key'], ENT_QUOTES, 'UTF-8');
                             $dieLabel = htmlspecialchars((string) $die['label'], ENT_QUOTES, 'UTF-8');
+                            $dieSides = (int) $die['sides'];
                             $dieQty = (int) $die['qty'];
                             $isSelected = $dieQty > 0;
                             $svgShape = $dieSvgShapes[$die['key']] ?? '';
                             ?>
-                            <div class="die-tile<?= $isSelected ? ' is-selected' : '' ?>" data-die="<?= $dieKey ?>">
+                            <div
+                                class="die-tile<?= $isSelected ? ' is-selected' : '' ?>"
+                                data-die="<?= $dieKey ?>"
+                                data-dice-sides="<?= $dieSides ?>"
+                            >
                                 <div class="die-visual">
                                     <svg class="die-icon" viewBox="0 0 24 24" aria-hidden="true">
                                         <?= $svgShape ?>
@@ -280,10 +291,10 @@ $navbarContent = ob_get_clean();
 
                         <div class="formula-readout">
                             <span class="formula-label">Formula</span>
-                            <code class="formula-value">1d20 + 4</code>
+                            <code id="dice-formula-value" class="formula-value">1d20 + 4</code>
                         </div>
 
-                        <button type="button" class="roll-tray-btn">
+                        <button type="button" id="roll-tray-btn" class="roll-tray-btn">
                             <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
                             <span>Roll Dice Tray</span>
                         </button>
@@ -298,14 +309,14 @@ $navbarContent = ob_get_clean();
                         </h2>
 
                         <?php if (!$isGuest): ?>
-                            <button type="button" class="clear-log-btn">
+                            <button type="button" id="clear-log-btn" class="clear-log-btn">
                                 <span>Clear Logs</span>
                                 <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
                             </button>
                         <?php endif; ?>
                     </div>
 
-                    <ol class="roll-log-list">
+                    <ol id="roll-log-list" class="roll-log-list">
                         <?php foreach ($rollLog as $entry): ?>
                             <?php
                             $roller = htmlspecialchars((string) $entry['roller'], ENT_QUOTES, 'UTF-8');
@@ -356,8 +367,17 @@ $navbarContent = ob_get_clean();
                             </li>
                         <?php endforeach; ?>
                     </ol>
+
+                    <div id="roll-log-empty" class="roll-log-empty" hidden>
+                        <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
+                        <p>No rolls recorded yet. Select dice above and roll the tray.</p>
+                    </div>
                 </section>
             </div>
         </div>
+
+        <span id="table-feedback" class="sr-only" aria-live="polite"></span>
     </div>
 </main>
+
+<script src="/js/game_room.js" defer></script>
