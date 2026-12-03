@@ -155,4 +155,19 @@ abstract class AppController
         header('Content-Type: application/json; charset=UTF-8');
         echo json_encode($payload, JSON_THROW_ON_ERROR);
     }
+
+    protected function setFlash(string $key, string $message): void
+    {
+        $this->ensureSession();
+        $_SESSION['_flash'][$key] = $message;
+    }
+
+    protected function pullFlash(string $key): ?string
+    {
+        $this->ensureSession();
+        $value = $_SESSION['_flash'][$key] ?? null;
+        unset($_SESSION['_flash'][$key]);
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
 }
