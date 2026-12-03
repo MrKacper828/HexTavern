@@ -337,6 +337,186 @@
         announce('Dice roll log cleared.');
     }
 
+    function initDmNotes() {
+        const notesToggleBtn = document.getElementById('dm-notes-toggle');
+        const notesWindow = document.getElementById('dm-notes-window');
+        const notesTextarea = document.getElementById('dm-notes-textarea');
+        const resizeBtn = document.getElementById('dm-notes-resize-btn');
+        const closeBtn = document.getElementById('dm-notes-close-btn');
+        const statusEl = document.getElementById('dm-notes-status');
+        const noteTabs = Array.from(document.querySelectorAll('.dm-notes-tab[data-note-tab]'));
+
+        if (!notesToggleBtn || !notesWindow || !notesTextarea || noteTabs.length === 0) {
+            return;
+        }
+
+        const SAVE_DELAY_MS = 450;
+        const campaignId = chamber?.getAttribute('data-campaign-id') || 'default';
+        const storageKey = `hextavern_dm_notes_campaign_${campaignId}`;
+
+        const notesData = {};
+        noteTabs.forEach((tab) => {
+            const key = tab.getAttribute('data-note-tab');
+            if (key) {
+                notesData[key] = tab.getAttribute('data-default-note') || '';
+            }
+        });
+
+        try {
+            const savedRaw = localStorage.getItem(storageKey);
+            if (savedRaw) {
+                const parsed = JSON.parse(savedRaw);
+                if (parsed && typeof parsed === 'object') {
+                    Object.keys(notesData).forEach((key) => {
+                        if (typeof parsed[key] === 'string') {
+                            notesData[key] = parsed[key];
+                        }
+                    });
+                }
+            }
+        } catch (error) {
+            // Ignoruj niedostępność localStorage w trybie prywatnym
+        }
+
+        let activeTab = noteTabs[0].getAttribute('data-note-tab') || 'story';
+        let saveTimer = null;
+
+        function setStatus(isSaving, text) {
+            if (!statusEl) {
+                return;
+            }
+
+            statusEl.classList.toggle('is-saving', isSaving);
+            const icon = statusEl.querySelector('i');
+            if (icon) {
+                icon.className = isSaving ? 'fa-regular fa-clock' : 'fa-solid fa-check';
+            }
+
+            const label = statusEl.querySelector('span');
+            if (label) {
+                label.textContent = text;
+            }
+        }
+
+        function saveNotes() {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(notesData));
+            } catch (error) {
+                // Pominięcie zapisu lokalnego przy zablokowanym storage
+            }
+        }
+
+        function completeSave() {
+            if (saveTimer !== null) {
+                window.clearTimeout(saveTimer);
+                saveTimer = null;
+            }
+
+            saveNotes();
+            setStatus(false, `Saved at ${formatTime(new Date())}`);
+        }
+
+        function flushPendingSave() {
+            if (saveTimer !== null) {
+                completeSave();
+            }
+        }
+
+        function setActiveTab(tabKey) {
+            if (!Object.prototype.hasOwnProperty.call(notesData, tabKey)) {
+                return;
+            }
+
+            flushPendingSave();
+            activeTab = tabKey;
+
+            noteTabs.forEach((tab) => {
+                const isSelected = tab.getAttribute('data-note-tab') === tabKey;
+                tab.classList.toggle('is-active', isSelected);
+                tab.setAttribute('aria-selected', String(isSelected));
+            });
+
+            notesTextarea.value = notesData[activeTab];
+        }
+
+        function setWindowOpen(isOpen) {
+            if (!isOpen) {
+                flushPendingSave();
+            }
+
+            notesWindow.hidden = !isOpen;
+            notesToggleBtn.setAttribute('aria-expanded', String(isOpen));
+            notesToggleBtn.classList.toggle('is-active', isOpen);
+
+            if (isOpen) {
+                notesTextarea.focus();
+            }
+        }
+
+        function toggleExpanded() {
+            const isExpanded = notesWindow.classList.toggle('is-expanded');
+
+            if (resizeBtn) {
+                const label = isExpanded ? 'Shrink DM notes' : 'Expand DM notes';
+                resizeBtn.setAttribute('aria-pressed', String(isExpanded));
+                resizeBtn.setAttribute('aria-label', label);
+                resizeBtn.setAttribute('title', label);
+
+                const icon = resizeBtn.querySelector('i');
+                if (icon) {
+                    icon.className = isExpanded
+                        ? 'fa-solid fa-down-left-and-up-right-to-center'
+                        : 'fa-solid fa-up-right-and-down-left-from-center';
+                }
+            }
+        }
+
+        setActiveTab(activeTab);
+
+        notesToggleBtn.addEventListener('click', () => {
+            setWindowOpen(notesWindow.hidden);
+        });
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                setWindowOpen(false);
+                notesToggleBtn.focus();
+            });
+        }
+
+        if (resizeBtn) {
+            resizeBtn.addEventListener('click', toggleExpanded);
+        }
+
+        noteTabs.forEach((tab) => {
+            tab.addEventListener('click', () => {
+                const nextTab = tab.getAttribute('data-note-tab');
+                if (nextTab) {
+                    setActiveTab(nextTab);
+                    notesTextarea.focus();
+                }
+            });
+        });
+
+        notesTextarea.addEventListener('input', () => {
+            notesData[activeTab] = notesTextarea.value;
+            setStatus(true, 'Saving...');
+
+            if (saveTimer !== null) {
+                window.clearTimeout(saveTimer);
+            }
+
+            saveTimer = window.setTimeout(completeSave, SAVE_DELAY_MS);
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !notesWindow.hidden) {
+                setWindowOpen(false);
+                notesToggleBtn.focus();
+            }
+        });
+    }
+
     diceTiles.forEach((tile) => {
         const stepButtons = tile.querySelectorAll('.die-step-btn[data-step]');
         stepButtons.forEach((button) => {
@@ -370,6 +550,7 @@
     }
 
     initRoomCodeCopy();
+    initDmNotes();
     updateFormula();
     syncLogVisibility();
 })();
