@@ -125,56 +125,70 @@ $navbarContent = ob_get_clean();
                         <span class="active-count-badge"><?= count($players) ?> Active</span>
                     </div>
 
-                    <ul class="players-list">
-                        <?php foreach ($players as $player): ?>
-                            <?php
-                            $playerName = htmlspecialchars((string) $player['name'], ENT_QUOTES, 'UTF-8');
-                            $playerClass = htmlspecialchars((string) $player['class_level'], ENT_QUOTES, 'UTF-8');
-                            $playerAc = (int) $player['ac'];
-                            $hpCurrent = (int) $player['hp_current'];
-                            $hpMax = (int) $player['hp_max'];
-                            ?>
-                            <li class="player-item">
-                                <button
-                                    type="button"
-                                    class="player-card"
-                                    data-character-name="<?= $playerName ?>"
-                                >
-                                    <div class="player-card-top">
-                                        <div class="player-identity">
-                                            <div class="player-avatar player-avatar-placeholder" aria-hidden="true">
-                                                <i class="fa-solid fa-user"></i>
+                    <?php if ($players === []): ?>
+                        <p class="players-empty">No character scrolls in this campaign yet.</p>
+                    <?php else: ?>
+                        <ul class="players-list">
+                            <?php foreach ($players as $player): ?>
+                                <?php
+                                $playerId = htmlspecialchars((string) ($player['id'] ?? ''), ENT_QUOTES, 'UTF-8');
+                                $playerName = htmlspecialchars((string) ($player['name'] ?? 'Unnamed Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $playerSubtitle = htmlspecialchars((string) ($player['subtitle'] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $rawAvatarPath = trim((string) ($player['avatar_path'] ?? ''));
+                                $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
+                                $playerDefense = (int) ($player['defense'] ?? 10);
+                                $hpCurrent = (int) ($player['hp_current'] ?? 0);
+                                $hpMax = max(1, (int) ($player['hp_max'] ?? 1));
+                                ?>
+                                <li class="player-item">
+                                    <button
+                                        type="button"
+                                        class="player-card"
+                                        data-character-id="<?= $playerId ?>"
+                                        data-character-name="<?= $playerName ?>"
+                                    >
+                                        <div class="player-card-top">
+                                            <div class="player-identity">
+                                                <?php if ($rawAvatarPath !== ''): ?>
+                                                    <div class="player-avatar">
+                                                        <img src="<?= $avatarPath ?>" alt="Portrait of <?= $playerName ?>">
+                                                    </div>
+                                                <?php else: ?>
+                                                    <div class="player-avatar player-avatar-placeholder" aria-hidden="true">
+                                                        <i class="fa-solid fa-user"></i>
+                                                    </div>
+                                                <?php endif; ?>
+                                                <div class="player-meta">
+                                                    <h3 class="player-name"><?= $playerName ?></h3>
+                                                    <p class="player-class"><?= $playerSubtitle ?></p>
+                                                </div>
                                             </div>
-                                            <div class="player-meta">
-                                                <h3 class="player-name"><?= $playerName ?></h3>
-                                                <p class="player-class"><?= $playerClass ?></p>
+
+                                            <div class="player-ac">
+                                                <span class="ac-label">DEF</span>
+                                                <strong class="ac-value"><?= $playerDefense ?></strong>
                                             </div>
                                         </div>
 
-                                        <div class="player-ac">
-                                            <span class="ac-label">AC</span>
-                                            <strong class="ac-value"><?= $playerAc ?></strong>
+                                        <div class="player-hp-block">
+                                            <div class="player-hp-row">
+                                                <span class="hp-label">HP</span>
+                                                <span class="hp-numbers">
+                                                    <strong><?= $hpCurrent ?></strong> / <?= $hpMax ?>
+                                                </span>
+                                            </div>
+                                            <progress
+                                                class="hp-bar"
+                                                value="<?= $hpCurrent ?>"
+                                                max="<?= $hpMax ?>"
+                                                aria-label="Hit points for <?= $playerName ?>: <?= $hpCurrent ?> of <?= $hpMax ?>"
+                                            ></progress>
                                         </div>
-                                    </div>
-
-                                    <div class="player-hp-block">
-                                        <div class="player-hp-row">
-                                            <span class="hp-label">HP</span>
-                                            <span class="hp-numbers">
-                                                <strong><?= $hpCurrent ?></strong> / <?= $hpMax ?>
-                                            </span>
-                                        </div>
-                                        <progress
-                                            class="hp-bar"
-                                            value="<?= $hpCurrent ?>"
-                                            max="<?= $hpMax ?>"
-                                            aria-label="Hit points for <?= $playerName ?>: <?= $hpCurrent ?> of <?= $hpMax ?>"
-                                        ></progress>
-                                    </div>
-                                </button>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
+                                    </button>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
                 </section>
             </aside>
 

@@ -30,6 +30,7 @@ $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');
 
 $routing->get('/campaigns/{id}/characters', CharacterController::class, 'index');
+$routing->post('/campaigns/{campaignId}/characters/{characterId}/delete', CharacterController::class, 'deletePost');
 
 $routeFound = $routing->dispatch(
     $_SERVER['REQUEST_METHOD'],

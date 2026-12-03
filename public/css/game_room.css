@@ -319,6 +319,17 @@
     flex-shrink: 0;
 }
 
+.players-empty {
+    margin: 0;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    border-radius: 0.625rem;
+    background: rgba(20, 12, 6, 0.55);
+    border: 0.0625rem dashed rgba(255, 158, 44, 0.25);
+    font-size: 0.875rem;
+    color: rgba(240, 220, 194, 0.72);
+}
+
 .players-list {
     list-style: none;
     margin: 0;
@@ -371,6 +382,13 @@
     overflow: hidden;
     border: 0.0625rem solid rgba(255, 158, 44, 0.3);
     background: rgba(255, 158, 44, 0.08);
+}
+
+.player-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 .player-avatar-placeholder {
@@ -1286,6 +1304,12 @@
 
 [data-theme="light"] .player-avatar-placeholder {
     color: #9e4b00;
+}
+
+[data-theme="light"] .players-empty {
+    background: rgba(255, 252, 245, 0.8);
+    border-color: rgba(184, 143, 88, 0.6);
+    color: rgba(43, 24, 10, 0.75);
 }
 
 [data-theme="light"] .hp-numbers strong {

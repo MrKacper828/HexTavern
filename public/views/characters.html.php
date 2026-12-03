@@ -25,7 +25,7 @@ ob_start();
 $navbarContent = ob_get_clean();
 ?>
 
-<main class="characters-chambers">
+<main class="characters-chambers" data-campaign-id="<?= $safeCampaignId ?>">
     <div class="characters-shell">
         <header class="characters-header">
             <div class="characters-header-text">
@@ -47,6 +47,8 @@ $navbarContent = ob_get_clean();
                     <?php
                     $characterId = htmlspecialchars((string) ($character['id'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $characterName = htmlspecialchars((string) ($character['name'] ?? 'Unnamed Character'), ENT_QUOTES, 'UTF-8');
+                    $rawSubtitle = trim((string) ($character['subtitle'] ?? ''));
+                    $characterSubtitle = htmlspecialchars($rawSubtitle, ENT_QUOTES, 'UTF-8');
                     $rawAvatarPath = trim((string) ($character['avatar_path'] ?? ''));
                     $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
                     ?>
@@ -64,18 +66,21 @@ $navbarContent = ob_get_clean();
 
                             <div class="character-info">
                                 <h3 class="character-name"><?= $characterName ?></h3>
+                                <?php if ($rawSubtitle !== ''): ?>
+                                    <p class="character-subtitle"><?= $characterSubtitle ?></p>
+                                <?php endif; ?>
                             </div>
                         </div>
 
                         <div class="character-actions">
-                            <button
-                                type="button"
+                            <a
+                                href="/campaigns/<?= $safeCampaignId ?>/characters/<?= $characterId ?>"
                                 class="open-scroll-btn"
                                 data-character-id="<?= $characterId ?>"
                             >
                                 <i class="fa-solid fa-scroll" aria-hidden="true"></i>
                                 <span>Open Scroll</span>
-                            </button>
+                            </a>
 
                             <button
                                 type="button"
@@ -119,6 +124,7 @@ $navbarContent = ob_get_clean();
         <p id="delete-modal-desc" class="delete-modal-desc">
             Are you sure you want to permanently remove <strong id="delete-modal-character-name">this character</strong>? This action cannot be undone.
         </p>
+        <p id="delete-modal-error" class="delete-modal-error" role="alert" hidden></p>
         <div class="delete-modal-actions">
             <button type="button" class="modal-cancel-btn" data-modal-cancel>
                 <span>Cancel</span>

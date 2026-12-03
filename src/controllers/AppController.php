@@ -64,6 +64,24 @@ abstract class AppController
         return (int) ($_SESSION['user']['campaign_id'] ?? 1);
     }
 
+    protected function getGuestCharacterId(): ?int
+    {
+        $this->ensureSession();
+
+        $characterId = $_SESSION['user']['character_id'] ?? null;
+
+        return is_numeric($characterId) && (int) $characterId > 0 ? (int) $characterId : null;
+    }
+
+    protected function setGuestCharacterId(?int $characterId): void
+    {
+        $this->ensureSession();
+
+        if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $_SESSION['user']['character_id'] = ($characterId !== null && $characterId > 0) ? $characterId : null;
+        }
+    }
+
     protected function rememberLastDmCampaignId(int $campaignId): void
     {
         if ($this->getUserRole() === 'guest') {
@@ -107,5 +125,12 @@ abstract class AppController
     {
         header('Location: ' . $path, true, 303);
         exit;
+    }
+
+    protected function jsonResponse(array $payload, int $statusCode = 200): void
+    {
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode($payload, JSON_THROW_ON_ERROR);
     }
 }

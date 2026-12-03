@@ -189,6 +189,7 @@
 .character-info {
     display: flex;
     flex-direction: column;
+    gap: 0.2rem;
     min-width: 0;
 }
 
@@ -199,6 +200,14 @@
     font-weight: 700;
     line-height: 1.25;
     color: var(--color-parchment-text);
+    overflow-wrap: anywhere;
+}
+
+.character-subtitle {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: rgba(36, 20, 7, 0.72);
     overflow-wrap: anywhere;
 }
 
@@ -223,6 +232,7 @@
     font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.02em;
+    text-decoration: none;
     cursor: pointer;
     box-shadow:
         0 0.25rem 0.75rem rgba(32, 18, 10, 0.32),
@@ -236,6 +246,7 @@
 }
 
 .open-scroll-btn:hover {
+    opacity: 1;
     filter: brightness(1.15);
     transform: translateY(-0.0625rem);
     box-shadow:
@@ -333,6 +344,22 @@
     font-weight: 700;
 }
 
+.delete-modal-error {
+    margin: 0;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.4375rem;
+    background: rgba(180, 35, 35, 0.2);
+    border: 0.0625rem solid rgba(255, 107, 107, 0.45);
+    color: #ffd4d4;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.delete-modal-error[hidden] {
+    display: none;
+}
+
 .delete-modal-actions {
     display: flex;
     justify-content: flex-end;
@@ -378,9 +405,15 @@
     transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.modal-confirm-btn:hover {
+.modal-confirm-btn:hover:not(:disabled) {
     background: #cc2b2b;
     box-shadow: 0 0.375rem 1rem rgba(180, 35, 35, 0.4);
+}
+
+.modal-confirm-btn:disabled,
+.modal-cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* Motyw jasny */
@@ -446,6 +479,16 @@
 
 [data-theme="light"] .delete-modal-desc strong {
     color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .character-subtitle {
+    color: rgba(43, 24, 10, 0.75);
+}
+
+[data-theme="light"] .delete-modal-error {
+    background: rgba(180, 35, 35, 0.12);
+    border-color: rgba(168, 28, 28, 0.42);
+    color: #8f1616;
 }
 
 [data-theme="light"] .modal-cancel-btn {
