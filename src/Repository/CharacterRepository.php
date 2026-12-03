@@ -133,6 +133,41 @@ final class CharacterRepository extends Repository
         return $character === false ? null : $character;
     }
 
+    public function existsInCampaign(int $campaignId, int $characterId): bool
+    {
+        $statement = $this->connection->prepare(
+            'SELECT 1
+            FROM characters
+            WHERE id = :id AND campaign_id = :campaign_id
+            LIMIT 1',
+        );
+        $statement->bindValue(':id', $characterId, PDO::PARAM_INT);
+        $statement->bindValue(':campaign_id', $campaignId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchColumn() !== false;
+    }
+
+    public function findOrCreateForPlayer(int $campaignId, string $playerName): int
+    {
+        $cleanName = trim($playerName);
+        if ($cleanName === '') {
+            $cleanName = 'Adventurer';
+        }
+
+        $cleanName = mb_substr($cleanName, 0, 80);
+        $existing = $this->findByCampaignAndPlayerName($campaignId, $cleanName);
+
+        if ($existing !== null) {
+            return (int) $existing['id'];
+        }
+
+        return $this->create($campaignId, [
+            'name' => $cleanName,
+            'player_name' => $cleanName,
+        ]);
+    }
+
     public function create(int $campaignId, array $data = []): int
     {
         $merged = array_merge($this->defaultCharacterData(), $data);

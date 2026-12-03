@@ -50,6 +50,54 @@ final class CharacterController extends AppController
         ]);
     }
 
+    public function store(int $campaignId): void
+    {
+        $this->forbidGuest();
+
+        $campaignRepository = new CampaignRepository();
+        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+            http_response_code(404);
+            $this->render('not-found', [
+                'pageTitle' => 'Campaign Not Found',
+            ]);
+            return;
+        }
+
+        $rawName = trim((string) ($_POST['name'] ?? ''));
+        $name = $rawName !== '' ? mb_substr($rawName, 0, 120) : 'New Adventurer';
+
+        $characterRepository = new CharacterRepository();
+        $characterRepository->create($campaignId, [
+            'name' => $name,
+        ]);
+
+        $this->redirect('/campaigns/' . $campaignId . '/characters');
+    }
+
+    public function myCharacter(int $campaignId): void
+    {
+        if ($this->getUserRole() !== 'guest') {
+            $this->redirect('/campaigns/' . $campaignId . '/characters');
+        }
+
+        if ($campaignId !== $this->getGuestCampaignId()) {
+            $this->redirect('/campaigns/' . $this->getGuestCampaignId() . '/my-character');
+        }
+
+        $campaignRepository = new CampaignRepository();
+        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+            http_response_code(404);
+            $this->render('not-found', [
+                'pageTitle' => 'Campaign Not Found',
+            ]);
+            return;
+        }
+
+        $characterId = $this->resolveGuestCharacterId($campaignId);
+
+        $this->redirect('/campaigns/' . $campaignId . '/characters/' . $characterId);
+    }
+
     public function deletePost(int $campaignId, int $characterId): void
     {
         $isJsonRequest = $this->wantsJson();

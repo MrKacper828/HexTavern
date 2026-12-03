@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\CharacterRepository;
+
 abstract class AppController
 {
     protected function render(string $template, array $variables = []): void
@@ -80,6 +82,26 @@ abstract class AppController
         if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
             $_SESSION['user']['character_id'] = ($characterId !== null && $characterId > 0) ? $characterId : null;
         }
+    }
+
+    protected function resolveGuestCharacterId(int $campaignId): int
+    {
+        $existingId = $this->getGuestCharacterId();
+        $characterRepository = new CharacterRepository();
+
+        if ($existingId !== null && $characterRepository->existsInCampaign($campaignId, $existingId)) {
+            return $existingId;
+        }
+
+        $guestName = trim((string) ($_SESSION['user']['name'] ?? 'Adventurer'));
+        $characterId = $characterRepository->findOrCreateForPlayer(
+            $campaignId,
+            $guestName !== '' ? $guestName : 'Adventurer',
+        );
+
+        $this->setGuestCharacterId($characterId);
+
+        return $characterId;
     }
 
     protected function rememberLastDmCampaignId(int $campaignId): void

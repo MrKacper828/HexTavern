@@ -35,6 +35,13 @@ $navbarContent = ob_get_clean();
                     <span><?= $safeCampaignName ?></span>
                 </p>
             </div>
+
+            <form method="post" action="/campaigns/<?= $safeCampaignId ?>/characters" class="new-character-form">
+                <button type="submit" class="new-scroll-btn">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>New Character Scroll</span>
+                </button>
+            </form>
         </header>
 
         <section class="characters-section" aria-labelledby="characters-list-heading">

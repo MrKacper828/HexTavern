@@ -56,6 +56,7 @@ final class CampaignController extends AppController
         );
 
         $isGuest = $this->getUserRole() === 'guest';
+        $guestCharacterId = $isGuest ? $this->resolveGuestCharacterId($id) : null;
 
         $characterRepository = new CharacterRepository();
         $players = array_map(
@@ -70,6 +71,7 @@ final class CampaignController extends AppController
             'campaignId' => $id,
             'campaign' => $campaign,
             'players' => $players,
+            'guestCharacterId' => $guestCharacterId,
             'diceTypes' => $this->getDiceTypes(),
             'rollLog' => $this->getPlaceholderRollLog(),
             'dmNotes' => $isGuest ? [] : $this->getDefaultDmNotes(),
@@ -124,6 +126,8 @@ final class CampaignController extends AppController
             'room_code' => $roomCode,
             'campaign_id' => $campaignId,
         ];
+
+        $this->resolveGuestCharacterId($campaignId);
 
         $this->redirect('/campaigns/' . $campaignId);
     }

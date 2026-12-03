@@ -15,6 +15,7 @@ $rawRollerName = $isGuest
 $safeRollerName = htmlspecialchars($rawRollerName, ENT_QUOTES, 'UTF-8');
 
 $players = is_array($players ?? null) ? $players : [];
+$guestCharacterId = isset($guestCharacterId) && is_numeric($guestCharacterId) ? (int) $guestCharacterId : null;
 $diceTypes = is_array($diceTypes ?? null) ? $diceTypes : [];
 $rollLog = is_array($rollLog ?? null) ? $rollLog : [];
 $dmNotes = is_array($dmNotes ?? null) ? $dmNotes : [];
@@ -37,10 +38,10 @@ ob_start();
             <span class="link-primary">Game</span>
             <span class="link-secondary">Table</span>
         </a>
-        <button type="button" class="portal-link portal-link-btn" data-open-own-scroll>
+        <a href="/campaigns/<?= $safeCampaignId ?>/my-character" class="portal-link">
             <span class="link-primary">My Character</span>
             <span class="link-secondary">Scroll</span>
-        </button>
+        </a>
     <?php else: ?>
         <a href="/campaigns" class="portal-link">
             <span class="link-primary">Campaigns</span>
@@ -131,7 +132,10 @@ $navbarContent = ob_get_clean();
                         <ul class="players-list">
                             <?php foreach ($players as $player): ?>
                                 <?php
-                                $playerId = htmlspecialchars((string) ($player['id'] ?? ''), ENT_QUOTES, 'UTF-8');
+                                $numericPlayerId = (int) ($player['id'] ?? 0);
+                                $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericPlayerId === $guestCharacterId;
+                                $canQuickEdit = !$isGuest || $isOwnCharacter;
+                                $playerId = htmlspecialchars((string) $numericPlayerId, ENT_QUOTES, 'UTF-8');
                                 $playerName = htmlspecialchars((string) ($player['name'] ?? 'Unnamed Adventurer'), ENT_QUOTES, 'UTF-8');
                                 $playerSubtitle = htmlspecialchars((string) ($player['subtitle'] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
                                 $rawAvatarPath = trim((string) ($player['avatar_path'] ?? ''));
@@ -143,9 +147,10 @@ $navbarContent = ob_get_clean();
                                 <li class="player-item">
                                     <button
                                         type="button"
-                                        class="player-card"
+                                        class="player-card<?= $isOwnCharacter ? ' is-own-character' : '' ?>"
                                         data-character-id="<?= $playerId ?>"
                                         data-character-name="<?= $playerName ?>"
+                                        data-can-edit="<?= $canQuickEdit ? 'true' : 'false' ?>"
                                     >
                                         <div class="player-card-top">
                                             <div class="player-identity">
@@ -159,7 +164,12 @@ $navbarContent = ob_get_clean();
                                                     </div>
                                                 <?php endif; ?>
                                                 <div class="player-meta">
-                                                    <h3 class="player-name"><?= $playerName ?></h3>
+                                                    <div class="player-name-row">
+                                                        <h3 class="player-name"><?= $playerName ?></h3>
+                                                        <?php if ($isOwnCharacter): ?>
+                                                            <span class="player-you-badge">You</span>
+                                                        <?php endif; ?>
+                                                    </div>
                                                     <p class="player-class"><?= $playerSubtitle ?></p>
                                                 </div>
                                             </div>

@@ -360,6 +360,11 @@
     transform: translateY(-0.0625rem);
 }
 
+.player-card.is-own-character {
+    border-color: rgba(255, 158, 44, 0.55);
+    box-shadow: inset 0 0 0 0.0625rem rgba(255, 158, 44, 0.18);
+}
+
 .player-card-top {
     display: flex;
     justify-content: space-between;
@@ -403,6 +408,13 @@
     min-width: 0;
 }
 
+.player-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
 .player-name {
     margin: 0;
     font-family: var(--font1);
@@ -411,6 +423,18 @@
     line-height: 1.2;
     color: #f7ead6;
     overflow-wrap: anywhere;
+}
+
+.player-you-badge {
+    padding: 0.08rem 0.4rem;
+    border-radius: 0.25rem;
+    background: rgba(255, 158, 44, 0.22);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.5);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-brand);
 }
 
 .player-class {
@@ -1290,6 +1314,17 @@
 [data-theme="light"] .player-card:hover {
     background: #ffffff;
     border-color: #9e4b00;
+}
+
+[data-theme="light"] .player-card.is-own-character {
+    border-color: #b45309;
+    box-shadow: inset 0 0 0 0.0625rem rgba(180, 83, 9, 0.18);
+}
+
+[data-theme="light"] .player-you-badge {
+    background: rgba(255, 158, 44, 0.22);
+    border-color: rgba(158, 75, 0, 0.45);
+    color: #9e4b00;
 }
 
 [data-theme="light"] .die-tile.is-selected {
