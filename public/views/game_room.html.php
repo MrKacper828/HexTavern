@@ -14,24 +14,10 @@ $rawRollerName = $isGuest
         : ($rawDmName !== '' ? $rawDmName : 'Dungeon Master') . ' (DM)');
 $safeRollerName = htmlspecialchars($rawRollerName, ENT_QUOTES, 'UTF-8');
 
-$players = [
-    ['name' => 'Lyra Nightshade', 'class_level' => 'Rogue 5', 'ac' => 15, 'hp_current' => 24, 'hp_max' => 28],
-    ['name' => 'Eldrin the Grey', 'class_level' => 'Wizard 5', 'ac' => 12, 'hp_current' => 14, 'hp_max' => 20],
-    ['name' => 'Rosie Proudfoot', 'class_level' => 'Cleric 5', 'ac' => 18, 'hp_current' => 30, 'hp_max' => 30],
-    ['name' => 'Thalia Whisperwind', 'class_level' => 'Fighter 5', 'ac' => 17, 'hp_current' => 45, 'hp_max' => 52],
-    ['name' => 'Faelen Moonshadow', 'class_level' => 'Bard 5', 'ac' => 14, 'hp_current' => 28, 'hp_max' => 34],
-    ['name' => 'Torvald Deepdelver', 'class_level' => 'Paladin 5', 'ac' => 19, 'hp_current' => 40, 'hp_max' => 40],
-];
-
-$diceTypes = [
-    ['key' => 'd4', 'label' => 'D4', 'sides' => 4, 'qty' => 0],
-    ['key' => 'd6', 'label' => 'D6', 'sides' => 6, 'qty' => 0],
-    ['key' => 'd8', 'label' => 'D8', 'sides' => 8, 'qty' => 0],
-    ['key' => 'd10', 'label' => 'D10', 'sides' => 10, 'qty' => 0],
-    ['key' => 'd12', 'label' => 'D12', 'sides' => 12, 'qty' => 0],
-    ['key' => 'd20', 'label' => 'D20', 'sides' => 20, 'qty' => 1],
-    ['key' => 'd100', 'label' => 'D100', 'sides' => 100, 'qty' => 0],
-];
+$players = is_array($players ?? null) ? $players : [];
+$diceTypes = is_array($diceTypes ?? null) ? $diceTypes : [];
+$rollLog = is_array($rollLog ?? null) ? $rollLog : [];
+$dmNotes = is_array($dmNotes ?? null) ? $dmNotes : [];
 
 $dieSvgShapes = [
     'd4' => '<polygon points="12,3 21,19 3,19" />',
@@ -41,40 +27,6 @@ $dieSvgShapes = [
     'd12' => '<polygon points="12,2 21,9 18,20 6,20 3,9" />',
     'd20' => '<polygon points="12,2 20,7 20,17 12,22 4,17 4,7" />',
     'd100' => '<circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3" />',
-];
-
-$rollLog = [
-    [
-        'roller' => 'Brokk (Barbarian)',
-        'formula' => '1d20 + 2d6 + 3',
-        'time' => '20:17',
-        'groups' => [
-            ['type' => 'D20', 'values' => [15], 'summary' => '1d20: 15'],
-            ['type' => 'D6', 'values' => [4, 6], 'summary' => '2d6: 10'],
-        ],
-        'modifier' => '+ 3',
-        'total' => 28,
-    ],
-    [
-        'roller' => 'Lyra Nightshade (Rogue)',
-        'formula' => '1d20 - 2',
-        'time' => '20:15',
-        'groups' => [
-            ['type' => 'D20', 'values' => [11], 'summary' => '1d20: 11'],
-        ],
-        'modifier' => '- 2',
-        'total' => 9,
-    ],
-    [
-        'roller' => 'Rosie Proudfoot (Cleric)',
-        'formula' => '3d8 + 4',
-        'time' => '20:12',
-        'groups' => [
-            ['type' => 'D8', 'values' => [5, 7, 3], 'summary' => '3d8: 15'],
-        ],
-        'modifier' => '+ 4',
-        'total' => 19,
-    ],
 ];
 
 ob_start();
@@ -108,7 +60,7 @@ ob_start();
 $navbarContent = ob_get_clean();
 ?>
 
-<main class="table-chamber" data-roller-name="<?= $safeRollerName ?>">
+<main class="table-chamber" data-campaign-id="<?= $safeCampaignId ?>" data-roller-name="<?= $safeRollerName ?>">
     <div class="table-shell">
         <header class="table-session-bar">
             <div class="session-heading">
@@ -132,7 +84,14 @@ $navbarContent = ob_get_clean();
                 </div>
 
                 <?php if (!$isGuest): ?>
-                    <button type="button" class="dm-notes-btn" data-dm-notes-toggle>
+                    <button
+                        type="button"
+                        id="dm-notes-toggle"
+                        class="dm-notes-btn"
+                        aria-expanded="false"
+                        aria-controls="dm-notes-window"
+                        data-dm-notes-toggle
+                    >
                         <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
                         <span>DM Notes</span>
                         <span class="dm-notes-dot" aria-hidden="true"></span>
@@ -379,5 +338,83 @@ $navbarContent = ob_get_clean();
         <span id="table-feedback" class="sr-only" aria-live="polite"></span>
     </div>
 </main>
+
+<?php if (!$isGuest): ?>
+    <?php
+    $noteTabs = [
+        ['key' => 'story', 'label' => 'Story'],
+        ['key' => 'encounters', 'label' => 'Encounters'],
+        ['key' => 'loot', 'label' => 'Loot'],
+        ['key' => 'notes', 'label' => 'Notes'],
+    ];
+    $initialNoteText = htmlspecialchars((string) ($dmNotes['story'] ?? ''), ENT_QUOTES, 'UTF-8');
+    ?>
+    <aside id="dm-notes-window" class="dm-notes-window" aria-labelledby="dm-notes-heading" hidden>
+        <div class="dm-notes-header">
+            <div class="dm-notes-title-wrap">
+                <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
+                <h2 id="dm-notes-heading" class="dm-notes-title">DM Private Notes</h2>
+            </div>
+
+            <div class="dm-notes-controls">
+                <button
+                    type="button"
+                    id="dm-notes-resize-btn"
+                    class="dm-notes-icon-btn"
+                    aria-label="Expand DM notes"
+                    aria-pressed="false"
+                    title="Expand DM notes"
+                >
+                    <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                </button>
+                <button
+                    type="button"
+                    id="dm-notes-close-btn"
+                    class="dm-notes-icon-btn"
+                    aria-label="Close DM notes"
+                    title="Close DM notes"
+                >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="dm-notes-tabs" role="tablist" aria-label="DM note categories">
+            <?php foreach ($noteTabs as $index => $tab): ?>
+                <?php
+                $tabKey = htmlspecialchars($tab['key'], ENT_QUOTES, 'UTF-8');
+                $tabLabel = htmlspecialchars($tab['label'], ENT_QUOTES, 'UTF-8');
+                $defaultContent = htmlspecialchars((string) ($dmNotes[$tab['key']] ?? ''), ENT_QUOTES, 'UTF-8');
+                $isActiveTab = $index === 0;
+                ?>
+                <button
+                    type="button"
+                    class="dm-notes-tab<?= $isActiveTab ? ' is-active' : '' ?>"
+                    role="tab"
+                    aria-selected="<?= $isActiveTab ? 'true' : 'false' ?>"
+                    aria-controls="dm-notes-textarea"
+                    data-note-tab="<?= $tabKey ?>"
+                    data-default-note="<?= $defaultContent ?>"
+                ><?= $tabLabel ?></button>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="dm-notes-body">
+            <label for="dm-notes-textarea" class="sr-only">DM private notes</label>
+            <textarea
+                id="dm-notes-textarea"
+                class="dm-notes-textarea"
+                placeholder="Write private story notes, encounters, loot, or reminders..."
+            ><?= $initialNoteText ?></textarea>
+        </div>
+
+        <div class="dm-notes-footer">
+            <span id="dm-notes-status" class="dm-notes-status">
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <span>All changes saved</span>
+            </span>
+        </div>
+    </aside>
+<?php endif; ?>
 
 <script src="/js/game_room.js" defer></script>
