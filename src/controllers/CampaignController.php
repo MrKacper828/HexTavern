@@ -54,10 +54,16 @@ final class CampaignController extends AppController
             isset($campaign['last_played_at']) ? (string) $campaign['last_played_at'] : null,
         );
 
+        $isGuest = $this->getUserRole() === 'guest';
+
         $this->render('game_room', [
-            'pageTitle' => 'Pokój rozgrywki',
+            'pageTitle' => 'Table Session',
             'campaignId' => $id,
             'campaign' => $campaign,
+            'players' => $this->getPlaceholderPlayers(),
+            'diceTypes' => $this->getDiceTypes(),
+            'rollLog' => $this->getPlaceholderRollLog(),
+            'dmNotes' => $isGuest ? [] : $this->getDefaultDmNotes(),
         ]);
     }
 
@@ -145,5 +151,86 @@ final class CampaignController extends AppController
         } catch (Throwable) {
             return 'Not played yet';
         }
+    }
+
+    /**
+     * Tymczasowa lista graczy przy stole w formacie docelowego repozytorium postaci.
+     */
+    private function getPlaceholderPlayers(): array
+    {
+        return [
+            ['name' => 'Lyra Nightshade', 'class_level' => 'Rogue 5', 'ac' => 15, 'hp_current' => 24, 'hp_max' => 28],
+            ['name' => 'Eldrin the Grey', 'class_level' => 'Wizard 5', 'ac' => 12, 'hp_current' => 14, 'hp_max' => 20],
+            ['name' => 'Rosie Proudfoot', 'class_level' => 'Cleric 5', 'ac' => 18, 'hp_current' => 30, 'hp_max' => 30],
+            ['name' => 'Thalia Whisperwind', 'class_level' => 'Fighter 5', 'ac' => 17, 'hp_current' => 45, 'hp_max' => 52],
+            ['name' => 'Faelen Moonshadow', 'class_level' => 'Bard 5', 'ac' => 14, 'hp_current' => 28, 'hp_max' => 34],
+            ['name' => 'Torvald Deepdelver', 'class_level' => 'Paladin 5', 'ac' => 19, 'hp_current' => 40, 'hp_max' => 40],
+        ];
+    }
+
+    private function getDiceTypes(): array
+    {
+        return [
+            ['key' => 'd4', 'label' => 'D4', 'sides' => 4, 'qty' => 0],
+            ['key' => 'd6', 'label' => 'D6', 'sides' => 6, 'qty' => 0],
+            ['key' => 'd8', 'label' => 'D8', 'sides' => 8, 'qty' => 0],
+            ['key' => 'd10', 'label' => 'D10', 'sides' => 10, 'qty' => 0],
+            ['key' => 'd12', 'label' => 'D12', 'sides' => 12, 'qty' => 0],
+            ['key' => 'd20', 'label' => 'D20', 'sides' => 20, 'qty' => 1],
+            ['key' => 'd100', 'label' => 'D100', 'sides' => 100, 'qty' => 0],
+        ];
+    }
+
+    /**
+     * Tymczasowe wpisy logu rzutów kośćmi do czasu podpięcia zapisu w bazie danych.
+     */
+    private function getPlaceholderRollLog(): array
+    {
+        return [
+            [
+                'roller' => 'Brokk (Barbarian)',
+                'formula' => '1d20 + 2d6 + 3',
+                'time' => '20:17',
+                'groups' => [
+                    ['type' => 'D20', 'values' => [15], 'summary' => '1d20: 15'],
+                    ['type' => 'D6', 'values' => [4, 6], 'summary' => '2d6: 10'],
+                ],
+                'modifier' => '+ 3',
+                'total' => 28,
+            ],
+            [
+                'roller' => 'Lyra Nightshade (Rogue)',
+                'formula' => '1d20 - 2',
+                'time' => '20:15',
+                'groups' => [
+                    ['type' => 'D20', 'values' => [11], 'summary' => '1d20: 11'],
+                ],
+                'modifier' => '- 2',
+                'total' => 9,
+            ],
+            [
+                'roller' => 'Rosie Proudfoot (Cleric)',
+                'formula' => '3d8 + 4',
+                'time' => '20:12',
+                'groups' => [
+                    ['type' => 'D8', 'values' => [5, 7, 3], 'summary' => '3d8: 15'],
+                ],
+                'modifier' => '+ 4',
+                'total' => 19,
+            ],
+        ];
+    }
+
+    /**
+     * Domyślne notatki Mistrza Gry podzielone na 4 zakładki tematyczne.
+     */
+    private function getDefaultDmNotes(): array
+    {
+        return [
+            'story' => "SESSION STORY:\n- Party arrived at the Sunken Citadel gates at dusk\n- Tavern keeper owes a secret debt to the thieves' guild\n- Next lead: flooded archives beneath the bell tower",
+            'encounters' => "CELLAR AMBUSH (ROUND 3):\n- Iron door unlocked\n- Secret DC: Perception 14 finds hidden crawlspace\n- Trap: Glyph of Frost on alcove urn\n- Brokk has barbarian rage active (2/3)",
+            'loot' => "LOOT & REWARDS:\n- 140 GP in stamped silver ingots\n- Potion of Greater Healing (4d4 + 4)\n- Tarnished Signet Ring (25 GP or quest hook)",
+            'notes' => "MISC DM NOTES:\n- Arcana DC 15: identify rune seal on vault door\n- Investigation DC 13: false bottom in alchemist chest\n- Check player passive perception before next corridor",
+        ];
     }
 }
