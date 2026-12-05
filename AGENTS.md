@@ -17,7 +17,11 @@ Aktualnie aplikacja obsługuje:
 - listę kampanii DM-a pod `GET /campaigns` (`CampaignController::index`),
 - dołączanie gracza do kampanii przez kod pod `GET` / `POST /campaigns/join` (`CampaignController::join`, `joinPost`),
 - pokój rozgrywki danej kampanii pod `GET /campaigns/{id}` (`CampaignController::show`),
-- podgląd kart postaci kampanii (dla DM-a) pod `GET /campaigns/{id}/characters` (`CharacterController::index`),
+- podgląd listy kart postaci kampanii (dla DM-a) pod `GET /campaigns/{id}/characters` (`CharacterController::index`) oraz tworzenie nowej karty pod `POST /campaigns/{campaignId}/characters` (`CharacterController::store`),
+- przekierowanie gościa do własnej karty postaci pod `GET /campaigns/{campaignId}/my-character` (`CharacterController::myCharacter`),
+- pełna 5-zakładkowa karta postaci (widok, edycja, upload/usuwanie portretu) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}` (`CharacterController::show`, `updatePost`),
+- skrócona pływająca karta postaci nad stołem gry (JSON `Fetch API`: `View Only` dla sojuszników bez prywatnych pól / `Quick Edit` dla właściciela i DM-a) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}/quick` (`CharacterController::quickShow`, `quickUpdate`),
+- trwałe usuwanie karty postaci wraz ze sprzątaniem pliku portretu pod `POST /campaigns/{campaignId}/characters/{characterId}/delete` (`CharacterController::deletePost`),
 - odpowiedź 404 dla nieznanych tras (`DefaultController::notFound`).
 
 ## Stack technologiczny
@@ -42,7 +46,9 @@ Aktualnie aplikacja obsługuje:
 │   │   └── init/                   # skrypty startowe wykonywane przy pustym wolumenie pg-data
 │   │       ├── 001_create_users.sql
 │   │       ├── 002_create_campaigns.sql
-│   │       └── 003_seed_demo.sql
+│   │       ├── 003_seed_demo.sql
+│   │       ├── 004_create_characters.sql
+│   │       └── 005_seed_characters.sql
 │   ├── nginx/                      # obraz i konfiguracja Nginx
 │   └── php/                        # obraz PHP-FPM i rozszerzenia PHP
 ├── public/                         # jedyny publicznie dostępny katalog (document root)
@@ -51,11 +57,18 @@ Aktualnie aplikacja obsługuje:
 │   │   ├── home.css                # style strony głównej
 │   │   ├── login.css               # dedykowane style widoków auth/join i kart
 │   │   ├── campaigns.css           # style menedżera kampanii (dark/light, RWD)
-│   │   └── characters.css          # style widoku kart postaci DM-a i modala (dark/light, RWD)
+│   │   ├── game_room.css           # style stołu gry, pływających notatek DM-a i skróconej karty postaci
+│   │   ├── characters.css          # style listy kart postaci DM-a i modala usuwania (dark/light, RWD)
+│   │   └── character.css           # style pełnej 5-zakładkowej karty postaci i modala niezapisanych zmian
 │   ├── js/
 │   │   ├── theme.js                # przełącznik motywu jasny/ciemny (localStorage)
 │   │   ├── campaigns.js            # kopiowanie kodu pokoju do schowka
-│   │   └── characters.js           # obsługa okna potwierdzenia usunięcia karty postaci
+│   │   ├── game_room.js            # logika stołu, rzutów kośćmi, notatek DM-a i nakładki karty postaci
+│   │   ├── characters.js           # potwierdzenie i usuwanie karty postaci przez Fetch API
+│   │   └── character.js            # zakładki karty postaci, modyfikatory CWD, wiersze dynamiczne, podgląd portretu i strażnik wyjścia
+│   ├── uploads/
+│   │   └── avatars/                # wgrywane portrety postaci (ignorowane przez Git poza .gitkeep)
+│   │       └── .gitkeep
 │   ├── index.php                   # Front Controller i rejestracja tras
 │   └── views/                      # szablony widoków renderowane przez kontrolery
 │       ├── layout.html.php         # bazowy układ ($content, $stylesheets, $navbarContent, navbar i menu użytkownika)
@@ -65,20 +78,24 @@ Aktualnie aplikacja obsługuje:
 │       ├── forgot-password.html.php# widok odzyskiwania hasła
 │       ├── reset-password.html.php # widok ustawienia nowego hasła
 │       ├── campaigns.html.php      # lista kampanii
-│       ├── game_room.html.php      # stół / pokój rozgrywki
-│       ├── characters.html.php     # karty postaci
+│       ├── game_room.html.php      # stół / pokój rozgrywki + pływające okno skróconej karty postaci
+│       ├── characters.html.php     # lista kart postaci DM-a
+│       ├── character.html.php      # pełna 5-zakładkowa karta postaci (edycja + upload portretu)
 │       ├── join.html.php           # dołączanie gracza do lobby przez kod
 │       └── not-found.html.php      # strona błędu 404
 ├── src/
 │   ├── controllers/                # kontrolery aplikacji (namespace App\Controller)
-│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), sesja i guardy ról)
+│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), jsonResponse(), flash, sesja i guardy ról)
 │   │   ├── DefaultController.php
 │   │   ├── SecurityController.php
 │   │   ├── CampaignController.php
 │   │   └── CharacterController.php
 │   ├── Repository/                 # repozytoria dostępu do bazy (namespace App\Repository)
 │   │   ├── Repository.php          # abstrakcyjna klasa bazowa z wstrzykiwanym PDO
-│   │   └── CampaignRepository.php  # pobieranie kampanii wraz z danymi DM-a
+│   │   ├── CampaignRepository.php  # pobieranie kampanii wraz z danymi DM-a
+│   │   └── CharacterRepository.php # pełny CRUD kart postaci, broni, zdolności i zaklęć w transakcjach
+│   ├── Service/                    # serwisy aplikacyjne (namespace App\Service)
+│   │   └── AvatarUploader.php      # walidacja MIME/rozmiaru i bezpieczne zarządzanie plikami portretów
 │   ├── Database.php                # singleton połączenia PDO z PostgreSQL (App\Database)
 │   └── Routing.php                 # autorski router aplikacji
 ├── .env.example                    # bezpieczny szablon zmiennych środowiskowych
@@ -131,23 +148,26 @@ Kontrolery znajdują się w `src/controllers/`, używają przestrzeni nazw `App\
 - przygotowanie danych dla widoku,
 - wybranie szablonu przez `$this->render(string $template, array $variables = [])` albo przekierowanie po sukcesie żądania `POST` metodą `$this->redirect(string $path): never` (kod `303 See Other`, wzorzec PRG).
 
-Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` z sufiksem `*Post()` (walidacja i przekierowanie). Walidacja formularzy logowania, rejestracji, resetu hasła i dołączania ma na razie charakter tymczasowy, natomiast `CampaignController` i `CharacterController` pobierają już dane kampanii z PostgreSQL przez `CampaignRepository` i zwracają `404` (`not-found`) dla nieistniejącego ID kampanii. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
+Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` (walidacja i przekierowanie `303`, często z sufiksem `*Post()`). Walidacja formularzy logowania, rejestracji, resetu hasła i dołączania ma na razie charakter tymczasowy, natomiast `CampaignController` i `CharacterController` korzystają z `CampaignRepository` oraz `CharacterRepository` (PostgreSQL) i zwracają `404` (`not-found` lub JSON `404`) dla nieistniejących rekordów. `CharacterController` wykorzystuje także serwis `AvatarUploader` do obsługi portretów oraz udostępnia endpointy JSON (`Fetch API`) do usuwania kart i pływającego podglądu/szybkiej edycji na stole gry. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
 
 ### Sesje, role i ochrona tras
 
 `AppController` zarządza sesją PHP (`ensureSession()`) i w `$_SESSION['user']` rozróżnia dwie role aktywnej sesji:
 
 - `'dm'` — zalogowany Mistrz Gry (`name`, `email`, `role`),
-- `'guest'` — gracz dołączony kodem pokoju (`name`, `role`, `room_code`, `campaign_id`).
+- `'guest'` — gracz dołączony kodem pokoju (`name`, `role`, `room_code`, `campaign_id`, `character_id`).
 
 Metoda `AppController::render()` automatycznie przekazuje do wszystkich widoków zmienne globalne `$isLoggedIn`, `$userRole`, `$userName` oraz `$guestCampaignId` (wykorzystywane m.in. w pasku górnym i rozwijanym menu w `layout.html.php`).
 
-Ochrona tras i nawigacja sesyjna opierają się na metodach pomocniczych w `AppController`:
+Ochrona tras, komunikaty flash, odpowiedzi JSON i nawigacja sesyjna opierają się na metodach pomocniczych w `AppController`:
 
 - `redirectIfAuthenticated()` — blokuje dostęp do tras auth (`/login`, `/register`, `/forgot-password`, `/reset-password` w `GET` i `POST`) oraz `/campaigns/join` dla użytkowników z aktywną sesją (`dm` → `/campaigns`, `guest` → `/campaigns/{campaign_id}`),
 - `forbidGuest()` — blokuje rolę `'guest'` na panelach DM-a (`/campaigns` oraz `/campaigns/{id}/characters`),
+- `getGuestCharacterId()` / `setGuestCharacterId()` / `resolveGuestCharacterId()` — przypisują lub tworzą kartę postaci gościa w PostgreSQL i utrzymują jej ID w sesji,
+- `setFlash()` / `pullFlash()` oraz `jsonResponse()` — obsługują jednorazowe komunikaty flash po zapisie (PRG) oraz ustandaryzowane odpowiedzi JSON dla zapytań `Fetch API`,
 - `rememberLastDmCampaignId()` / `getLastDmCampaignId()` — zapamiętują ostatnio odwiedzoną kampanię DM-a w sesji na potrzeby zakładek `Game / Table` i `Characters / Scrolls`,
-- w `CampaignController::show()` gość może wejść wyłącznie do pokoju o ID zgodnym z `getGuestCampaignId()`.
+- w `CampaignController::show()` gość może wejść wyłącznie do pokoju o ID zgodnym z `getGuestCampaignId()`,
+- w `CharacterController` DM ma pełny dostęp do wszystkich kart w ramach kampanii, natomiast gość może otwierać i edytować wyłącznie własną kartę (`GET` cudzej karty przekierowuje na stół, `POST` zwraca `403`, a `quickShow()` filtruje prywatne pola towarzyszy po stronie serwera).
 
 ### Model
 
