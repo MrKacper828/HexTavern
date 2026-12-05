@@ -376,6 +376,115 @@ final class CharacterController extends AppController
         $this->redirect('/campaigns/' . $campaignId . '/characters');
     }
 
+    public function quickShow(int $campaignId, int $characterId): void
+    {
+        $isGuest = $this->getUserRole() === 'guest';
+        if ($isGuest && $campaignId !== $this->getGuestCampaignId()) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+            return;
+        }
+
+        $campaignRepository = new CampaignRepository();
+        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            return;
+        }
+
+        $characterRepository = new CharacterRepository();
+        $character = $characterRepository->findFullById($campaignId, $characterId);
+
+        if ($character === null) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            return;
+        }
+
+        $canEdit = !$isGuest || ($characterId === $this->resolveGuestCharacterId($campaignId));
+
+        $this->jsonResponse([
+            'ok' => true,
+            'character' => $this->buildQuickPayload($character, $campaignId, $canEdit),
+        ]);
+    }
+
+    public function quickUpdate(int $campaignId, int $characterId): void
+    {
+        if ($this->getUserRole() === 'guest') {
+            $guestCampaignId = $this->getGuestCampaignId();
+            $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);
+
+            if ($campaignId !== $guestCampaignId || $characterId !== $ownCharacterId) {
+                $this->jsonResponse(['ok' => false, 'error' => 'You can only edit your own character scroll.'], 403);
+                return;
+            }
+        }
+
+        $campaignRepository = new CampaignRepository();
+        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            return;
+        }
+
+        $characterRepository = new CharacterRepository();
+        $existing = $characterRepository->findFullById($campaignId, $characterId);
+
+        if ($existing === null) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            return;
+        }
+
+        $rawBody = (string) file_get_contents('php://input');
+        $payload = $rawBody !== '' ? json_decode($rawBody, true) : $_POST;
+        if (!is_array($payload)) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Invalid request payload.'], 400);
+            return;
+        }
+
+        $errors = [];
+        $hpMax = $this->parseBoundedInt($payload['hp_max'] ?? $existing['hp_max'], 'Max HP', 1, 9999, (int) $existing['hp_max'], $errors);
+        $hpCurrent = $this->parseBoundedInt($payload['hp_current'] ?? $existing['hp_current'], 'Current HP', 0, 9999, (int) $existing['hp_current'], $errors);
+        $defense = $this->parseBoundedInt($payload['defense'] ?? $existing['defense'], 'Defense', 0, 999, (int) $existing['defense'], $errors);
+        $speed = $this->parseBoundedInt($payload['speed'] ?? $existing['speed'], 'Speed', 0, 999, (int) $existing['speed'], $errors);
+        $healingRate = $this->parseBoundedInt($payload['healing_rate'] ?? $existing['healing_rate'], 'Healing Rate', 0, 999, (int) $existing['healing_rate'], $errors);
+        $insanity = $this->parseBoundedInt($payload['insanity'] ?? $existing['insanity'], 'Insanity', 0, 99, (int) $existing['insanity'], $errors);
+        $corruption = $this->parseBoundedInt($payload['corruption'] ?? $existing['corruption'], 'Corruption', 0, 99, (int) $existing['corruption'], $errors);
+
+        if ($errors !== []) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => $errors[0],
+                'errors' => $errors,
+            ], 422);
+            return;
+        }
+
+        $stats = [
+            'hp_current' => $hpCurrent,
+            'hp_max' => $hpMax,
+            'defense' => $defense,
+            'speed' => $speed,
+            'healing_rate' => $healingRate,
+            'insanity' => $insanity,
+            'corruption' => $corruption,
+        ];
+
+        $featureUses = $this->extractUsesMap($payload['feature_uses'] ?? []);
+        $spellUses = $this->extractUsesMap($payload['spell_uses'] ?? []);
+
+        $characterRepository->updateQuickStats($campaignId, $characterId, $stats, $featureUses, $spellUses);
+        $updated = $characterRepository->findFullById($campaignId, $characterId);
+
+        if ($updated === null) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            return;
+        }
+
+        $this->jsonResponse([
+            'ok' => true,
+            'message' => 'Saved to character scroll.',
+            'character' => $this->buildQuickPayload($updated, $campaignId, true),
+        ]);
+    }
+
     private function wantsJson(): bool
     {
         $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
@@ -402,6 +511,148 @@ final class CharacterController extends AppController
         $parts[] = 'Lvl ' . (int) ($character['level'] ?? 1);
 
         return implode(' · ', $parts);
+    }
+
+    private function buildQuickPayload(array $character, int $campaignId, bool $canEdit): array
+    {
+        $primaryPath = trim((string) (
+            $character['master_path']
+            ?: ($character['expert_path'] ?: ($character['novice_path'] ?? ''))
+        ));
+
+        $rawWeapons = is_array($character['weapons'] ?? null) ? $character['weapons'] : [];
+        $visibleWeapons = [];
+        foreach ($rawWeapons as $weapon) {
+            $weaponName = trim((string) ($weapon['name'] ?? ''));
+            if ($weaponName !== '') {
+                $visibleWeapons[] = $weaponName;
+            }
+        }
+
+        $payload = [
+            'id' => (int) $character['id'],
+            'campaign_id' => $campaignId,
+            'can_edit' => $canEdit,
+            'name' => (string) ($character['name'] ?? 'Unnamed Adventurer'),
+            'avatar_path' => isset($character['avatar_path']) && trim((string) $character['avatar_path']) !== ''
+                ? (string) $character['avatar_path']
+                : null,
+            'ancestry' => (string) ($character['ancestry'] ?? ''),
+            'level' => (int) ($character['level'] ?? 1),
+            'primary_path' => $primaryPath,
+            'subtitle' => $this->formatCharacterSubtitle($character),
+            'size' => (string) ($character['size'] ?? '1'),
+            'hp_current' => (int) ($character['hp_current'] ?? 0),
+            'hp_max' => max(1, (int) ($character['hp_max'] ?? 1)),
+            'defense' => (int) ($character['defense'] ?? 10),
+            'speed' => (int) ($character['speed'] ?? 10),
+            'appearance' => (string) ($character['appearance'] ?? ''),
+            'languages' => (string) ($character['languages'] ?? ''),
+            'armor_name' => (string) ($character['armor_name'] ?? ''),
+            'shield_name' => (string) ($character['shield_name'] ?? ''),
+            'visible_weapons' => $visibleWeapons,
+        ];
+
+        if (!$canEdit) {
+            return $payload;
+        }
+
+        $attributeDefs = [
+            ['key' => 'strength', 'label' => 'Strength', 'short' => 'STR'],
+            ['key' => 'agility', 'label' => 'Agility', 'short' => 'AGI'],
+            ['key' => 'intellect', 'label' => 'Intellect', 'short' => 'INT'],
+            ['key' => 'will', 'label' => 'Will', 'short' => 'WIL'],
+        ];
+
+        $attributes = [];
+        foreach ($attributeDefs as $attr) {
+            $score = (int) ($character[$attr['key']] ?? 10);
+            $mod = $score - 10;
+            $attributes[] = [
+                'key' => $attr['key'],
+                'label' => $attr['label'],
+                'short' => $attr['short'],
+                'score' => $score,
+                'modifier' => $mod >= 0 ? '+' . $mod : (string) $mod,
+            ];
+        }
+
+        $weapons = [];
+        foreach ($rawWeapons as $weapon) {
+            $weapons[] = [
+                'id' => (int) ($weapon['id'] ?? 0),
+                'name' => (string) ($weapon['name'] ?? ''),
+                'grip' => (string) ($weapon['grip'] ?? ''),
+                'damage' => (string) ($weapon['damage'] ?? ''),
+                'attack_bonus' => (string) ($weapon['attack_bonus'] ?? ''),
+                'properties' => (string) ($weapon['properties'] ?? ''),
+            ];
+        }
+
+        $rawFeatures = is_array($character['features'] ?? null) ? $character['features'] : [];
+        $features = [];
+        foreach ($rawFeatures as $feature) {
+            if ((int) ($feature['uses_max'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $features[] = [
+                'id' => (int) ($feature['id'] ?? 0),
+                'name' => (string) ($feature['name'] ?? ''),
+                'description' => (string) ($feature['description'] ?? ''),
+                'uses_current' => (int) ($feature['uses_current'] ?? 0),
+                'uses_max' => (int) ($feature['uses_max'] ?? 0),
+            ];
+        }
+
+        $rawSpells = is_array($character['spells'] ?? null) ? $character['spells'] : [];
+        $spells = [];
+        foreach ($rawSpells as $spell) {
+            $spells[] = [
+                'id' => (int) ($spell['id'] ?? 0),
+                'name' => (string) ($spell['name'] ?? ''),
+                'tradition' => (string) ($spell['tradition'] ?? ''),
+                'spell_type' => (string) ($spell['spell_type'] ?? ''),
+                'spell_rank' => (int) ($spell['spell_rank'] ?? 0),
+                'uses_current' => (int) ($spell['uses_current'] ?? 0),
+                'uses_max' => (int) ($spell['uses_max'] ?? 0),
+                'target_area' => (string) ($spell['target_area'] ?? ''),
+                'duration' => (string) ($spell['duration'] ?? ''),
+                'description' => (string) ($spell['description'] ?? ''),
+            ];
+        }
+
+        return array_merge($payload, [
+            'full_scroll_url' => '/campaigns/' . $campaignId . '/characters/' . (int) $character['id'],
+            'healing_rate' => (int) ($character['healing_rate'] ?? 0),
+            'perception' => (int) ($character['perception'] ?? 10),
+            'power' => (int) ($character['power'] ?? 0),
+            'insanity' => (int) ($character['insanity'] ?? 0),
+            'corruption' => (int) ($character['corruption'] ?? 0),
+            'attributes' => $attributes,
+            'weapons' => $weapons,
+            'features' => $features,
+            'spells' => $spells,
+        ]);
+    }
+
+    private function extractUsesMap(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $uses = [];
+        foreach ($raw as $id => $value) {
+            $numericId = (int) $id;
+            if ($numericId <= 0 || !is_numeric($value)) {
+                continue;
+            }
+
+            $uses[$numericId] = max(0, min(999, (int) $value));
+        }
+
+        return $uses;
     }
 
     private function resolveTab(mixed $tab): string

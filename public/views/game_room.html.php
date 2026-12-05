@@ -441,4 +441,66 @@ $navbarContent = ob_get_clean();
     </aside>
 <?php endif; ?>
 
+<dialog
+    id="quick-scroll-modal"
+    class="quick-scroll-modal"
+    aria-labelledby="quick-scroll-title"
+>
+    <div class="quick-scroll-shell">
+        <header class="quick-scroll-header">
+            <div class="quick-scroll-identity">
+                <div id="quick-scroll-avatar" class="quick-scroll-avatar quick-scroll-avatar-placeholder">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                </div>
+                <div class="quick-scroll-heading">
+                    <div class="quick-scroll-title-row">
+                        <h2 id="quick-scroll-title" class="quick-scroll-title">Character Scroll</h2>
+                        <span id="quick-scroll-mode-badge" class="quick-scroll-mode-badge" hidden>View Only</span>
+                    </div>
+                    <p id="quick-scroll-subtitle" class="quick-scroll-subtitle"></p>
+                </div>
+            </div>
+            <button
+                type="button"
+                id="quick-scroll-close"
+                class="quick-scroll-close-btn"
+                aria-label="Close character overview"
+                title="Close"
+            >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div id="quick-scroll-loading" class="quick-scroll-state" hidden>
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Unfurling character scroll...</span>
+        </div>
+
+        <div id="quick-scroll-error" class="quick-scroll-error" role="alert" hidden></div>
+
+        <div id="quick-scroll-body" class="quick-scroll-body" hidden></div>
+
+        <footer id="quick-scroll-footer" class="quick-scroll-footer" hidden>
+            <span id="quick-scroll-status" class="quick-scroll-status"></span>
+            <div class="quick-scroll-footer-actions">
+                <a
+                    id="quick-open-full-link"
+                    href="#"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="quick-full-link-btn"
+                    hidden
+                >
+                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
+                    <span>Open Full Scroll</span>
+                </a>
+                <button type="submit" form="quick-scroll-form" id="quick-save-btn" class="quick-save-btn" hidden>
+                    <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
+                    <span>Save to Scroll</span>
+                </button>
+            </div>
+        </footer>
+    </div>
+</dialog>
+
 <script src="/js/game_room.js" defer></script>
