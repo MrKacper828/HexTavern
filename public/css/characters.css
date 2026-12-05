@@ -63,6 +63,44 @@
     font-size: 1.2rem;
 }
 
+.new-character-form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.new-scroll-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border: 0.0625rem solid rgba(255, 219, 168, 0.45);
+    border-radius: 0.4375rem;
+    background: linear-gradient(180deg, #ffca85 0%, #f0a143 100%);
+    color: #1d1007;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow:
+        0 0.375rem 1rem rgba(0, 0, 0, 0.3),
+        inset 0 0.0625rem 0 rgba(255, 255, 255, 0.4);
+    transition: filter 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.new-scroll-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-0.0625rem);
+    box-shadow:
+        0 0.5rem 1.25rem rgba(255, 158, 44, 0.28),
+        inset 0 0.0625rem 0 rgba(255, 255, 255, 0.45);
+}
+
+.new-scroll-btn:active {
+    transform: translateY(0);
+    filter: brightness(0.96);
+}
+
 /* Sekcja listy kart postaci */
 .characters-section {
     display: flex;
@@ -189,6 +227,7 @@
 .character-info {
     display: flex;
     flex-direction: column;
+    gap: 0.2rem;
     min-width: 0;
 }
 
@@ -199,6 +238,14 @@
     font-weight: 700;
     line-height: 1.25;
     color: var(--color-parchment-text);
+    overflow-wrap: anywhere;
+}
+
+.character-subtitle {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: rgba(36, 20, 7, 0.72);
     overflow-wrap: anywhere;
 }
 
@@ -223,6 +270,7 @@
     font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.02em;
+    text-decoration: none;
     cursor: pointer;
     box-shadow:
         0 0.25rem 0.75rem rgba(32, 18, 10, 0.32),
@@ -236,6 +284,7 @@
 }
 
 .open-scroll-btn:hover {
+    opacity: 1;
     filter: brightness(1.15);
     transform: translateY(-0.0625rem);
     box-shadow:
@@ -333,6 +382,22 @@
     font-weight: 700;
 }
 
+.delete-modal-error {
+    margin: 0;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.4375rem;
+    background: rgba(180, 35, 35, 0.2);
+    border: 0.0625rem solid rgba(255, 107, 107, 0.45);
+    color: #ffd4d4;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.delete-modal-error[hidden] {
+    display: none;
+}
+
 .delete-modal-actions {
     display: flex;
     justify-content: flex-end;
@@ -378,9 +443,15 @@
     transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.modal-confirm-btn:hover {
+.modal-confirm-btn:hover:not(:disabled) {
     background: #cc2b2b;
     box-shadow: 0 0.375rem 1rem rgba(180, 35, 35, 0.4);
+}
+
+.modal-confirm-btn:disabled,
+.modal-cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* Motyw jasny */
@@ -448,6 +519,16 @@
     color: var(--color-parchment-text);
 }
 
+[data-theme="light"] .character-subtitle {
+    color: rgba(43, 24, 10, 0.75);
+}
+
+[data-theme="light"] .delete-modal-error {
+    background: rgba(180, 35, 35, 0.12);
+    border-color: rgba(168, 28, 28, 0.42);
+    color: #8f1616;
+}
+
 [data-theme="light"] .modal-cancel-btn {
     background: rgba(255, 252, 245, 0.9);
     border-color: var(--color-parchment-border);
@@ -472,8 +553,20 @@
     color: rgba(43, 24, 10, 0.75);
 }
 
+[data-theme="light"] .new-scroll-btn {
+    border-color: rgba(140, 74, 14, 0.38);
+    box-shadow:
+        0 0.375rem 1rem rgba(90, 54, 31, 0.16),
+        inset 0 0.0625rem 0 rgba(255, 255, 255, 0.45);
+}
+
 /* Responsywność */
 @media (max-width: 48rem) {
+    .characters-header {
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
     .character-card {
         flex-direction: column;
         align-items: stretch;
@@ -502,6 +595,11 @@
 
     .characters-campaign-name i {
         font-size: 1rem;
+    }
+
+    .new-character-form,
+    .new-scroll-btn {
+        width: 100%;
     }
 
     .character-actions {

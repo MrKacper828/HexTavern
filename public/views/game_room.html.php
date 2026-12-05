@@ -15,6 +15,7 @@ $rawRollerName = $isGuest
 $safeRollerName = htmlspecialchars($rawRollerName, ENT_QUOTES, 'UTF-8');
 
 $players = is_array($players ?? null) ? $players : [];
+$guestCharacterId = isset($guestCharacterId) && is_numeric($guestCharacterId) ? (int) $guestCharacterId : null;
 $diceTypes = is_array($diceTypes ?? null) ? $diceTypes : [];
 $rollLog = is_array($rollLog ?? null) ? $rollLog : [];
 $dmNotes = is_array($dmNotes ?? null) ? $dmNotes : [];
@@ -37,10 +38,10 @@ ob_start();
             <span class="link-primary">Game</span>
             <span class="link-secondary">Table</span>
         </a>
-        <button type="button" class="portal-link portal-link-btn" data-open-own-scroll>
+        <a href="/campaigns/<?= $safeCampaignId ?>/my-character" class="portal-link">
             <span class="link-primary">My Character</span>
             <span class="link-secondary">Scroll</span>
-        </button>
+        </a>
     <?php else: ?>
         <a href="/campaigns" class="portal-link">
             <span class="link-primary">Campaigns</span>
@@ -125,56 +126,79 @@ $navbarContent = ob_get_clean();
                         <span class="active-count-badge"><?= count($players) ?> Active</span>
                     </div>
 
-                    <ul class="players-list">
-                        <?php foreach ($players as $player): ?>
-                            <?php
-                            $playerName = htmlspecialchars((string) $player['name'], ENT_QUOTES, 'UTF-8');
-                            $playerClass = htmlspecialchars((string) $player['class_level'], ENT_QUOTES, 'UTF-8');
-                            $playerAc = (int) $player['ac'];
-                            $hpCurrent = (int) $player['hp_current'];
-                            $hpMax = (int) $player['hp_max'];
-                            ?>
-                            <li class="player-item">
-                                <button
-                                    type="button"
-                                    class="player-card"
-                                    data-character-name="<?= $playerName ?>"
-                                >
-                                    <div class="player-card-top">
-                                        <div class="player-identity">
-                                            <div class="player-avatar player-avatar-placeholder" aria-hidden="true">
-                                                <i class="fa-solid fa-user"></i>
+                    <?php if ($players === []): ?>
+                        <p class="players-empty">No character scrolls in this campaign yet.</p>
+                    <?php else: ?>
+                        <ul class="players-list">
+                            <?php foreach ($players as $player): ?>
+                                <?php
+                                $numericPlayerId = (int) ($player['id'] ?? 0);
+                                $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericPlayerId === $guestCharacterId;
+                                $canQuickEdit = !$isGuest || $isOwnCharacter;
+                                $playerId = htmlspecialchars((string) $numericPlayerId, ENT_QUOTES, 'UTF-8');
+                                $playerName = htmlspecialchars((string) ($player['name'] ?? 'Unnamed Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $playerSubtitle = htmlspecialchars((string) ($player['subtitle'] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $rawAvatarPath = trim((string) ($player['avatar_path'] ?? ''));
+                                $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
+                                $playerDefense = (int) ($player['defense'] ?? 10);
+                                $hpCurrent = (int) ($player['hp_current'] ?? 0);
+                                $hpMax = max(1, (int) ($player['hp_max'] ?? 1));
+                                ?>
+                                <li class="player-item">
+                                    <button
+                                        type="button"
+                                        class="player-card<?= $isOwnCharacter ? ' is-own-character' : '' ?>"
+                                        data-character-id="<?= $playerId ?>"
+                                        data-character-name="<?= $playerName ?>"
+                                        data-can-edit="<?= $canQuickEdit ? 'true' : 'false' ?>"
+                                    >
+                                        <div class="player-card-top">
+                                            <div class="player-identity">
+                                                <?php if ($rawAvatarPath !== ''): ?>
+                                                    <div class="player-avatar">
+                                                        <img src="<?= $avatarPath ?>" alt="Portrait of <?= $playerName ?>">
+                                                    </div>
+                                                <?php else: ?>
+                                                    <div class="player-avatar player-avatar-placeholder" aria-hidden="true">
+                                                        <i class="fa-solid fa-user"></i>
+                                                    </div>
+                                                <?php endif; ?>
+                                                <div class="player-meta">
+                                                    <div class="player-name-row">
+                                                        <h3 class="player-name"><?= $playerName ?></h3>
+                                                        <?php if ($isOwnCharacter): ?>
+                                                            <span class="player-you-badge">You</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <p class="player-class"><?= $playerSubtitle ?></p>
+                                                </div>
                                             </div>
-                                            <div class="player-meta">
-                                                <h3 class="player-name"><?= $playerName ?></h3>
-                                                <p class="player-class"><?= $playerClass ?></p>
+
+                                            <div class="player-ac">
+                                                <span class="ac-label">DEF</span>
+                                                <strong class="ac-value"><?= $playerDefense ?></strong>
                                             </div>
                                         </div>
 
-                                        <div class="player-ac">
-                                            <span class="ac-label">AC</span>
-                                            <strong class="ac-value"><?= $playerAc ?></strong>
+                                        <div class="player-hp-block">
+                                            <div class="player-hp-row">
+                                                <span class="hp-label">HP</span>
+                                                <span class="hp-numbers">
+                                                    <strong><?= $hpCurrent ?></strong> / <?= $hpMax ?>
+                                                </span>
+                                            </div>
+                                            <progress
+                                                class="hp-bar"
+                                                value="<?= $hpCurrent ?>"
+                                                max="<?= $hpMax ?>"
+                                                aria-label="Hit points for <?= $playerName ?>: <?= $hpCurrent ?> of <?= $hpMax ?>"
+                                            ></progress>
                                         </div>
-                                    </div>
-
-                                    <div class="player-hp-block">
-                                        <div class="player-hp-row">
-                                            <span class="hp-label">HP</span>
-                                            <span class="hp-numbers">
-                                                <strong><?= $hpCurrent ?></strong> / <?= $hpMax ?>
-                                            </span>
-                                        </div>
-                                        <progress
-                                            class="hp-bar"
-                                            value="<?= $hpCurrent ?>"
-                                            max="<?= $hpMax ?>"
-                                            aria-label="Hit points for <?= $playerName ?>: <?= $hpCurrent ?> of <?= $hpMax ?>"
-                                        ></progress>
-                                    </div>
-                                </button>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
+                                    </button>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
                 </section>
             </aside>
 
@@ -416,5 +440,67 @@ $navbarContent = ob_get_clean();
         </div>
     </aside>
 <?php endif; ?>
+
+<dialog
+    id="quick-scroll-modal"
+    class="quick-scroll-modal"
+    aria-labelledby="quick-scroll-title"
+>
+    <div class="quick-scroll-shell">
+        <header class="quick-scroll-header">
+            <div class="quick-scroll-identity">
+                <div id="quick-scroll-avatar" class="quick-scroll-avatar quick-scroll-avatar-placeholder">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                </div>
+                <div class="quick-scroll-heading">
+                    <div class="quick-scroll-title-row">
+                        <h2 id="quick-scroll-title" class="quick-scroll-title">Character Scroll</h2>
+                        <span id="quick-scroll-mode-badge" class="quick-scroll-mode-badge" hidden>View Only</span>
+                    </div>
+                    <p id="quick-scroll-subtitle" class="quick-scroll-subtitle"></p>
+                </div>
+            </div>
+            <button
+                type="button"
+                id="quick-scroll-close"
+                class="quick-scroll-close-btn"
+                aria-label="Close character overview"
+                title="Close"
+            >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div id="quick-scroll-loading" class="quick-scroll-state" hidden>
+            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>Unfurling character scroll...</span>
+        </div>
+
+        <div id="quick-scroll-error" class="quick-scroll-error" role="alert" hidden></div>
+
+        <div id="quick-scroll-body" class="quick-scroll-body" hidden></div>
+
+        <footer id="quick-scroll-footer" class="quick-scroll-footer" hidden>
+            <span id="quick-scroll-status" class="quick-scroll-status"></span>
+            <div class="quick-scroll-footer-actions">
+                <a
+                    id="quick-open-full-link"
+                    href="#"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="quick-full-link-btn"
+                    hidden
+                >
+                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
+                    <span>Open Full Scroll</span>
+                </a>
+                <button type="submit" form="quick-scroll-form" id="quick-save-btn" class="quick-save-btn" hidden>
+                    <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
+                    <span>Save to Scroll</span>
+                </button>
+            </div>
+        </footer>
+    </div>
+</dialog>
 
 <script src="/js/game_room.js" defer></script>

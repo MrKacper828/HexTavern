@@ -1,13 +1,16 @@
 (function () {
+    const chambers = document.querySelector('.characters-chambers');
     const modal = document.getElementById('delete-character-modal');
     const modalCharacterName = document.getElementById('delete-modal-character-name');
+    const modalError = document.getElementById('delete-modal-error');
     const cancelButton = document.querySelector('[data-modal-cancel]');
     const confirmButton = document.querySelector('[data-modal-confirm]');
 
-    if (!modal || !modalCharacterName || !cancelButton || !confirmButton) {
+    if (!chambers || !modal || !modalCharacterName || !cancelButton || !confirmButton) {
         return;
     }
 
+    const campaignId = (chambers.getAttribute('data-campaign-id') || '').trim();
     const listHeading = document.getElementById('characters-list-heading');
     const charactersList = document.querySelector('.characters-list');
     const emptyState = document.getElementById('characters-empty');
@@ -18,6 +21,28 @@
     let pendingCharacterId = null;
     let pendingCharacterName = '';
     let lastTriggerButton = null;
+    let isDeleting = false;
+
+    function setModalError(message) {
+        if (!modalError) {
+            return;
+        }
+
+        if (message && message.trim() !== '') {
+            modalError.textContent = message;
+            modalError.hidden = false;
+            return;
+        }
+
+        modalError.textContent = '';
+        modalError.hidden = true;
+    }
+
+    function setDeletingState(deleting) {
+        isDeleting = deleting;
+        confirmButton.disabled = deleting;
+        cancelButton.disabled = deleting;
+    }
 
     function updateCharacterCount() {
         const count = document.querySelectorAll('.characters-list .character-card').length;
@@ -45,6 +70,8 @@
         const rawName = triggerButton.getAttribute('data-character-name');
         pendingCharacterName = rawName && rawName.trim() !== '' ? rawName.trim() : 'this character';
 
+        setModalError('');
+        setDeletingState(false);
         modalCharacterName.textContent = pendingCharacterName;
         modal.showModal();
     }
@@ -59,22 +86,75 @@
         pendingCard = null;
         pendingCharacterId = null;
         pendingCharacterName = '';
+        setModalError('');
+        setDeletingState(false);
     }
 
-    function handleConfirmDelete() {
-        const removedName = pendingCharacterName;
-
-        if (pendingCard) {
-            pendingCard.remove();
+    async function handleConfirmDelete() {
+        if (isDeleting || !campaignId || !pendingCharacterId) {
+            return;
         }
 
-        clearPendingState();
-        lastTriggerButton = null;
-        updateCharacterCount();
-        closeDeleteModal();
+        const removedName = pendingCharacterName;
+        const cardToRemove = pendingCard;
 
-        if (feedback && removedName !== '') {
-            feedback.textContent = `Removed character scroll: ${removedName}.`;
+        setModalError('');
+        setDeletingState(true);
+
+        try {
+            const response = await fetch(
+                `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(pendingCharacterId)}/delete`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                },
+            );
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+
+            if (!response.ok || !data || data.ok !== true) {
+                const errorMessage = data && typeof data.error === 'string' && data.error.trim() !== ''
+                    ? data.error
+                    : 'Could not delete this character scroll. Please try again.';
+
+                setModalError(errorMessage);
+                setDeletingState(false);
+
+                if (feedback) {
+                    feedback.textContent = errorMessage;
+                }
+
+                return;
+            }
+
+            if (cardToRemove) {
+                cardToRemove.remove();
+            }
+
+            clearPendingState();
+            lastTriggerButton = null;
+            updateCharacterCount();
+            closeDeleteModal();
+
+            if (feedback && removedName !== '') {
+                feedback.textContent = `Removed character scroll: ${removedName}.`;
+            }
+        } catch (networkError) {
+            const errorMessage = 'Network error while deleting character scroll. Please try again.';
+            setModalError(errorMessage);
+            setDeletingState(false);
+
+            if (feedback) {
+                feedback.textContent = errorMessage;
+            }
         }
     }
 
@@ -84,12 +164,22 @@
         });
     });
 
-    cancelButton.addEventListener('click', closeDeleteModal);
+    cancelButton.addEventListener('click', () => {
+        if (!isDeleting) {
+            closeDeleteModal();
+        }
+    });
     confirmButton.addEventListener('click', handleConfirmDelete);
 
     modal.addEventListener('click', (event) => {
-        if (event.target === modal) {
+        if (!isDeleting && event.target === modal) {
             closeDeleteModal();
+        }
+    });
+
+    modal.addEventListener('cancel', (event) => {
+        if (isDeleting) {
+            event.preventDefault();
         }
     });
 

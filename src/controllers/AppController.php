@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\CharacterRepository;
+
 abstract class AppController
 {
     protected function render(string $template, array $variables = []): void
@@ -64,6 +66,44 @@ abstract class AppController
         return (int) ($_SESSION['user']['campaign_id'] ?? 1);
     }
 
+    protected function getGuestCharacterId(): ?int
+    {
+        $this->ensureSession();
+
+        $characterId = $_SESSION['user']['character_id'] ?? null;
+
+        return is_numeric($characterId) && (int) $characterId > 0 ? (int) $characterId : null;
+    }
+
+    protected function setGuestCharacterId(?int $characterId): void
+    {
+        $this->ensureSession();
+
+        if (isset($_SESSION['user']) && is_array($_SESSION['user'])) {
+            $_SESSION['user']['character_id'] = ($characterId !== null && $characterId > 0) ? $characterId : null;
+        }
+    }
+
+    protected function resolveGuestCharacterId(int $campaignId): int
+    {
+        $existingId = $this->getGuestCharacterId();
+        $characterRepository = new CharacterRepository();
+
+        if ($existingId !== null && $characterRepository->existsInCampaign($campaignId, $existingId)) {
+            return $existingId;
+        }
+
+        $guestName = trim((string) ($_SESSION['user']['name'] ?? 'Adventurer'));
+        $characterId = $characterRepository->findOrCreateForPlayer(
+            $campaignId,
+            $guestName !== '' ? $guestName : 'Adventurer',
+        );
+
+        $this->setGuestCharacterId($characterId);
+
+        return $characterId;
+    }
+
     protected function rememberLastDmCampaignId(int $campaignId): void
     {
         if ($this->getUserRole() === 'guest') {
@@ -107,5 +147,27 @@ abstract class AppController
     {
         header('Location: ' . $path, true, 303);
         exit;
+    }
+
+    protected function jsonResponse(array $payload, int $statusCode = 200): void
+    {
+        http_response_code($statusCode);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode($payload, JSON_THROW_ON_ERROR);
+    }
+
+    protected function setFlash(string $key, string $message): void
+    {
+        $this->ensureSession();
+        $_SESSION['_flash'][$key] = $message;
+    }
+
+    protected function pullFlash(string $key): ?string
+    {
+        $this->ensureSession();
+        $value = $_SESSION['_flash'][$key] ?? null;
+        unset($_SESSION['_flash'][$key]);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

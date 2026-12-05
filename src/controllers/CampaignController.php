@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Repository\CampaignRepository;
+use App\Repository\CharacterRepository;
 use DateTimeImmutable;
 use Throwable;
 
@@ -55,12 +56,22 @@ final class CampaignController extends AppController
         );
 
         $isGuest = $this->getUserRole() === 'guest';
+        $guestCharacterId = $isGuest ? $this->resolveGuestCharacterId($id) : null;
+
+        $characterRepository = new CharacterRepository();
+        $players = array_map(
+            fn (array $character): array => array_merge($character, [
+                'subtitle' => $this->formatPlayerSubtitle($character),
+            ]),
+            $characterRepository->findByCampaignId($id),
+        );
 
         $this->render('game_room', [
             'pageTitle' => 'Table Session',
             'campaignId' => $id,
             'campaign' => $campaign,
-            'players' => $this->getPlaceholderPlayers(),
+            'players' => $players,
+            'guestCharacterId' => $guestCharacterId,
             'diceTypes' => $this->getDiceTypes(),
             'rollLog' => $this->getPlaceholderRollLog(),
             'dmNotes' => $isGuest ? [] : $this->getDefaultDmNotes(),
@@ -116,6 +127,8 @@ final class CampaignController extends AppController
             'campaign_id' => $campaignId,
         ];
 
+        $this->resolveGuestCharacterId($campaignId);
+
         $this->redirect('/campaigns/' . $campaignId);
     }
 
@@ -153,19 +166,16 @@ final class CampaignController extends AppController
         }
     }
 
-    /**
-     * Tymczasowa lista graczy przy stole w formacie docelowego repozytorium postaci.
-     */
-    private function getPlaceholderPlayers(): array
+    private function formatPlayerSubtitle(array $character): string
     {
-        return [
-            ['name' => 'Lyra Nightshade', 'class_level' => 'Rogue 5', 'ac' => 15, 'hp_current' => 24, 'hp_max' => 28],
-            ['name' => 'Eldrin the Grey', 'class_level' => 'Wizard 5', 'ac' => 12, 'hp_current' => 14, 'hp_max' => 20],
-            ['name' => 'Rosie Proudfoot', 'class_level' => 'Cleric 5', 'ac' => 18, 'hp_current' => 30, 'hp_max' => 30],
-            ['name' => 'Thalia Whisperwind', 'class_level' => 'Fighter 5', 'ac' => 17, 'hp_current' => 45, 'hp_max' => 52],
-            ['name' => 'Faelen Moonshadow', 'class_level' => 'Bard 5', 'ac' => 14, 'hp_current' => 28, 'hp_max' => 34],
-            ['name' => 'Torvald Deepdelver', 'class_level' => 'Paladin 5', 'ac' => 19, 'hp_current' => 40, 'hp_max' => 40],
-        ];
+        $primaryLabel = trim((string) (
+            $character['master_path']
+            ?: ($character['expert_path'] ?: ($character['novice_path'] ?: ($character['ancestry'] ?? '')))
+        ));
+
+        $label = $primaryLabel !== '' ? $primaryLabel : 'Adventurer';
+
+        return $label . ' Lvl ' . (int) ($character['level'] ?? 1);
     }
 
     private function getDiceTypes(): array

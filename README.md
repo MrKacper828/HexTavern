@@ -11,8 +11,8 @@ Strona oferuje darmowe tworzenie lobby do sesji online w gry TTRPG (Tabletop Rol
 | Konto DM-a | Logowanie, rejestracja i odzyskiwanie hasła Mistrza Gry. |
 | Sesja i interfejs | Rozróżnienie ról (DM / Gość) w menu użytkownika oraz przełącznik motywu (ciemny / jasny). |
 | Lista kampanii DM-a | Pobieranie kampanii z PostgreSQL, data ostatniej rozgrywki i kopiowanie kodu pokoju. |
-| Stół do rozgrywki | Widok sesji, rzuty kośćmi i podgląd kart postaci. |
-| Karty postaci (DM) | Lista kart przypisanych do wybranej kampanii dla DM-a. |
+| Stół do rozgrywki | Widok sesji z listą graczy z bazy, rzutami kośćmi, notatkami DM-a oraz pływającym oknem karty postaci. |
+| Karty postaci (Scrolls) | Lista kart DM-a z tworzeniem i usuwaniem oraz pełna 5-zakładkowa karta w konwencji *CWD* (edycja, bronie, zdolności z licznikami, zaklęcia, upload portretu i ostrzeżenie przed niezapisanym wyjściem). |
 
 ## Tech stack
 
@@ -68,14 +68,15 @@ Adresy lokalne (domyślne porty):
 
 ## Baza danych
 
-- **Inicjalizacja:** skrypty startowe w `docker/db/init/` (`001_create_users.sql`, `002_create_campaigns.sql`, `003_seed_demo.sql`) wykonują się automatycznie przy pierwszym starcie, gdy wolumen `pg-data` jest pusty. Lokalny reset bazy od zera (uwaga: usuwa dane wolumenu): `docker compose down -v && docker compose up --build -d`.
+- **Inicjalizacja:** skrypty startowe w `docker/db/init/` (`001_create_users.sql`, `002_create_campaigns.sql`, `003_seed_demo.sql`, `004_create_characters.sql`, `005_seed_characters.sql`) wykonują się automatycznie przy pierwszym starcie, gdy wolumen `pg-data` jest pusty. Lokalny reset bazy od zera (uwaga: usuwa dane wolumenu): `docker compose down -v && docker compose up --build -d`.
+- **Schemat kart postaci (3NF):** 4 relacyjne tabele (`characters`, `character_weapons`, `character_features`, `character_spells`) powiązane kluczami obcymi `ON DELETE CASCADE`, obsługiwane transakcyjnie przez `src/Repository/CharacterRepository.php`.
 - **Połączenie w PHP:** singleton `src/Database.php` (`App\Database`) udostępnia współdzielone połączenie PDO konfigurowane przez zmienne środowiskowe z `.env`, a bazowa klasa `src/Repository/Repository.php` przyjmuje opcjonalne `PDO` w konstruktorze.
 - **Podgląd w pgAdmin:** `http://localhost:5050` — serwer z hostem `db`, portem `5432` oraz danymi `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` z `.env`.
 
 ## Struktura projektu
 
-- `public/` — punkt wejścia (`index.php`), widoki (`views/`), style (`css/`) oraz skrypty (`js/`).
-- `src/` — router (`Routing.php`), połączenie PDO (`Database.php`), warstwa bazowa repozytoriów (`Repository/`) oraz kontrolery (`controllers/`).
+- `public/` — punkt wejścia (`index.php`), widoki (`views/`), style (`css/`), skrypty (`js/`) oraz katalog wgrywanych portretów (`uploads/avatars/`).
+- `src/` — router (`Routing.php`), połączenie PDO (`Database.php`), warstwa repozytoriów (`Repository/`), serwisy (`Service/`, m.in. `AvatarUploader`) oraz kontrolery (`controllers/`).
 - `docker/` — konfiguracja obrazów Nginx, PHP-FPM i PostgreSQL oraz startowe skrypty SQL (`db/init/`).
 - `docker-compose.yaml`, `.env.example`, `composer.json` — definicje usług kontenerowych, szablon zmiennych środowiskowych oraz autoloading PSR-4.
 

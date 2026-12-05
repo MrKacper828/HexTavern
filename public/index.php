@@ -30,6 +30,13 @@ $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');
 
 $routing->get('/campaigns/{id}/characters', CharacterController::class, 'index');
+$routing->post('/campaigns/{campaignId}/characters', CharacterController::class, 'store');
+$routing->get('/campaigns/{campaignId}/my-character', CharacterController::class, 'myCharacter');
+$routing->get('/campaigns/{campaignId}/characters/{characterId}/quick', CharacterController::class, 'quickShow');
+$routing->post('/campaigns/{campaignId}/characters/{characterId}/quick', CharacterController::class, 'quickUpdate');
+$routing->get('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'show');
+$routing->post('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'updatePost');
+$routing->post('/campaigns/{campaignId}/characters/{characterId}/delete', CharacterController::class, 'deletePost');
 
 $routeFound = $routing->dispatch(
     $_SERVER['REQUEST_METHOD'],

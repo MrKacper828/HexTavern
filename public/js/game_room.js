@@ -549,8 +549,822 @@
         clearLogBtn.addEventListener('click', handleClearLogs);
     }
 
+    function initQuickCharacterOverlay() {
+        const playersPanel = document.querySelector('.players-panel');
+        const modal = document.getElementById('quick-scroll-modal');
+        const closeBtn = document.getElementById('quick-scroll-close');
+        const avatarEl = document.getElementById('quick-scroll-avatar');
+        const titleEl = document.getElementById('quick-scroll-title');
+        const subtitleEl = document.getElementById('quick-scroll-subtitle');
+        const modeBadgeEl = document.getElementById('quick-scroll-mode-badge');
+        const loadingEl = document.getElementById('quick-scroll-loading');
+        const errorEl = document.getElementById('quick-scroll-error');
+        const bodyEl = document.getElementById('quick-scroll-body');
+        const footerEl = document.getElementById('quick-scroll-footer');
+        const statusEl = document.getElementById('quick-scroll-status');
+        const fullLinkEl = document.getElementById('quick-open-full-link');
+        const saveBtnEl = document.getElementById('quick-save-btn');
+
+        const campaignId = chamber?.getAttribute('data-campaign-id')?.trim() || '';
+        if (!playersPanel || !modal || !bodyEl || !campaignId) {
+            return;
+        }
+
+        let activeCharacter = null;
+        let requestToken = 0;
+        let lastTrigger = null;
+        let isSaving = false;
+
+        function setStatus(text, stateClass) {
+            if (!statusEl) {
+                return;
+            }
+
+            statusEl.textContent = text;
+            statusEl.classList.remove('is-dirty', 'is-saved');
+            if (stateClass) {
+                statusEl.classList.add(stateClass);
+            }
+        }
+
+        function setError(message) {
+            if (!errorEl) {
+                return;
+            }
+
+            if (message && message.trim() !== '') {
+                errorEl.textContent = message;
+                errorEl.hidden = false;
+                return;
+            }
+
+            errorEl.textContent = '';
+            errorEl.hidden = true;
+        }
+
+        function renderAvatar(avatarPath, name) {
+            if (!avatarEl) {
+                return;
+            }
+
+            avatarEl.replaceChildren();
+            if (avatarPath && avatarPath.trim() !== '') {
+                avatarEl.classList.remove('quick-scroll-avatar-placeholder');
+                const img = document.createElement('img');
+                img.src = avatarPath;
+                img.alt = `Portrait of ${name}`;
+                avatarEl.appendChild(img);
+                return;
+            }
+
+            avatarEl.classList.add('quick-scroll-avatar-placeholder');
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-user';
+            icon.setAttribute('aria-hidden', 'true');
+            avatarEl.appendChild(icon);
+        }
+
+        function makeSection(titleText) {
+            const section = document.createElement('section');
+            section.className = 'quick-section';
+
+            const heading = document.createElement('h3');
+            heading.className = 'quick-section-title';
+            heading.textContent = titleText;
+            section.appendChild(heading);
+
+            return section;
+        }
+
+        function makeStatTile(labelText, valueText, extraNode) {
+            const card = document.createElement('div');
+            card.className = 'quick-stat-card';
+
+            const label = document.createElement('span');
+            label.className = 'quick-stat-label';
+            label.textContent = labelText;
+
+            const value = document.createElement('strong');
+            value.className = 'quick-stat-value';
+            value.textContent = valueText;
+
+            card.append(label, value);
+            if (extraNode) {
+                card.appendChild(extraNode);
+            }
+
+            return card;
+        }
+
+        function makeInfoBox(labelText, bodyText, fullWidth) {
+            const box = document.createElement('div');
+            box.className = fullWidth ? 'quick-info-box quick-info-box-full' : 'quick-info-box';
+
+            const label = document.createElement('span');
+            label.className = 'quick-stat-label';
+            label.textContent = labelText;
+
+            const text = document.createElement('p');
+            text.className = 'quick-info-text';
+            text.textContent = bodyText && bodyText.trim() !== '' ? bodyText : 'Not specified';
+
+            box.append(label, text);
+            return box;
+        }
+
+        function makeNumberInputCard(labelText, fieldName, value, min, max, options) {
+            const card = document.createElement('label');
+            card.className = options?.isTaint ? 'quick-input-card is-taint' : 'quick-input-card';
+
+            const label = document.createElement('span');
+            label.className = 'quick-stat-label';
+            label.textContent = labelText;
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.name = fieldName;
+            input.min = String(min);
+            input.max = String(max);
+            input.value = String(value);
+            input.className = 'quick-number-input';
+            if (options?.inputId) {
+                input.id = options.inputId;
+            }
+
+            card.append(label, input);
+            return card;
+        }
+
+        function buildReadOnlyBody(character) {
+            const combatSection = makeSection('Combat Status');
+            const combatGrid = document.createElement('div');
+            combatGrid.className = 'quick-combat-grid';
+
+            const hpMax = Math.max(1, Number(character.hp_max) || 1);
+            const hpCurrent = Math.max(0, Number(character.hp_current) || 0);
+            const hpProgress = document.createElement('progress');
+            hpProgress.className = 'quick-hp-bar';
+            hpProgress.value = hpCurrent;
+            hpProgress.max = hpMax;
+            hpProgress.setAttribute('aria-label', `Hit points: ${hpCurrent} of ${hpMax}`);
+
+            combatGrid.append(
+                makeStatTile('Hit Points', `${hpCurrent} / ${hpMax}`, hpProgress),
+                makeStatTile('Defense', String(character.defense ?? 10)),
+                makeStatTile('Speed', String(character.speed ?? 10)),
+                makeStatTile('Size', String(character.size || '1')),
+            );
+            combatSection.appendChild(combatGrid);
+
+            const gearSection = makeSection('Visible Equipment');
+            const gearGrid = document.createElement('div');
+            gearGrid.className = 'quick-info-grid';
+            const visibleWeapons = Array.isArray(character.visible_weapons) ? character.visible_weapons : [];
+            gearGrid.append(
+                makeInfoBox('Armor', character.armor_name || 'None visible', false),
+                makeInfoBox('Shield', character.shield_name || 'None visible', false),
+                makeInfoBox('Carried Weapons', visibleWeapons.length > 0 ? visibleWeapons.join(', ') : 'None visible', true),
+            );
+            gearSection.appendChild(gearGrid);
+
+            const identitySection = makeSection('Appearance & Languages');
+            const identityGrid = document.createElement('div');
+            identityGrid.className = 'quick-info-grid';
+            identityGrid.append(
+                makeInfoBox('Appearance', character.appearance || 'No visible description recorded.', true),
+                makeInfoBox('Languages', character.languages || 'Common', true),
+            );
+            identitySection.appendChild(identityGrid);
+
+            bodyEl.replaceChildren(combatSection, gearSection, identitySection);
+        }
+
+        function buildResourceCounterRow(item, typeKey) {
+            const row = document.createElement('div');
+            row.className = 'quick-ref-item';
+
+            const main = document.createElement('div');
+            main.className = 'quick-ref-main';
+
+            const name = document.createElement('span');
+            name.className = 'quick-ref-name';
+            name.textContent = item.name || '';
+            main.appendChild(name);
+
+            const metaParts = [];
+            if (typeKey === 'spell') {
+                const rankLabel = `Rank ${Number(item.spell_rank ?? 0)}`;
+                metaParts.push(rankLabel);
+                if (item.tradition) {
+                    metaParts.push(item.tradition);
+                }
+                if (item.spell_type) {
+                    metaParts.push(item.spell_type);
+                }
+                if (item.target_area) {
+                    metaParts.push(item.target_area);
+                }
+                if (item.duration) {
+                    metaParts.push(item.duration);
+                }
+            }
+            if (item.description) {
+                metaParts.push(item.description);
+            }
+
+            if (metaParts.length > 0) {
+                const meta = document.createElement('span');
+                meta.className = 'quick-ref-meta';
+                meta.textContent = metaParts.join(' · ');
+                main.appendChild(meta);
+            }
+
+            row.appendChild(main);
+
+            const usesMax = Math.max(0, Number(item.uses_max ?? 0));
+            const usesCurrent = Math.max(0, Math.min(usesMax, Number(item.uses_current ?? 0)));
+
+            if (usesMax > 0) {
+                const controls = document.createElement('div');
+                controls.className = 'quick-counter-controls';
+                controls.setAttribute('data-quick-counter', typeKey);
+                controls.setAttribute('data-item-id', String(item.id));
+                controls.setAttribute('data-uses-max', String(usesMax));
+                controls.setAttribute('data-uses-current', String(usesCurrent));
+
+                const decBtn = document.createElement('button');
+                decBtn.type = 'button';
+                decBtn.className = 'quick-step-btn';
+                decBtn.setAttribute('data-quick-step', '-1');
+                decBtn.setAttribute('aria-label', `Decrease ${item.name} uses`);
+                decBtn.textContent = '-';
+
+                const readout = document.createElement('span');
+                readout.className = 'quick-counter-readout';
+                readout.textContent = `${usesCurrent} / ${usesMax}`;
+
+                const incBtn = document.createElement('button');
+                incBtn.type = 'button';
+                incBtn.className = 'quick-step-btn';
+                incBtn.setAttribute('data-quick-step', '1');
+                incBtn.setAttribute('aria-label', `Increase ${item.name} uses`);
+                incBtn.textContent = '+';
+
+                controls.append(decBtn, readout, incBtn);
+                row.appendChild(controls);
+            } else {
+                const passiveBadge = document.createElement('span');
+                passiveBadge.className = 'quick-ref-badge';
+                passiveBadge.textContent = 'At Will';
+                row.appendChild(passiveBadge);
+            }
+
+            return row;
+        }
+
+        function buildQuickEditBody(character) {
+            const form = document.createElement('form');
+            form.id = 'quick-scroll-form';
+            form.className = 'quick-scroll-form';
+            form.noValidate = true;
+
+            const vitalsSection = makeSection('Quick Vitals & Taint');
+            const vitalsTop = document.createElement('div');
+            vitalsTop.className = 'quick-edit-vitals';
+
+            const hpCard = document.createElement('div');
+            hpCard.className = 'quick-input-card';
+
+            const hpLabel = document.createElement('span');
+            hpLabel.className = 'quick-stat-label';
+            hpLabel.textContent = 'Hit Points (Current / Max)';
+
+            const hpControls = document.createElement('div');
+            hpControls.className = 'quick-hp-controls';
+
+            const hpDec = document.createElement('button');
+            hpDec.type = 'button';
+            hpDec.className = 'quick-step-btn';
+            hpDec.setAttribute('data-hp-step', '-1');
+            hpDec.setAttribute('aria-label', 'Decrease current HP by 1');
+            hpDec.textContent = '-1';
+
+            const hpCurrentInput = document.createElement('input');
+            hpCurrentInput.type = 'number';
+            hpCurrentInput.name = 'hp_current';
+            hpCurrentInput.id = 'quick-hp-current';
+            hpCurrentInput.min = '0';
+            hpCurrentInput.max = '9999';
+            hpCurrentInput.value = String(character.hp_current ?? 0);
+            hpCurrentInput.className = 'quick-number-input is-hp-current';
+            hpCurrentInput.setAttribute('aria-label', 'Current HP');
+
+            const slash = document.createElement('span');
+            slash.className = 'counter-slash';
+            slash.setAttribute('aria-hidden', 'true');
+            slash.textContent = '/';
+
+            const hpMaxInput = document.createElement('input');
+            hpMaxInput.type = 'number';
+            hpMaxInput.name = 'hp_max';
+            hpMaxInput.id = 'quick-hp-max';
+            hpMaxInput.min = '1';
+            hpMaxInput.max = '9999';
+            hpMaxInput.value = String(character.hp_max ?? 1);
+            hpMaxInput.className = 'quick-number-input';
+            hpMaxInput.setAttribute('aria-label', 'Max HP');
+
+            const hpInc = document.createElement('button');
+            hpInc.type = 'button';
+            hpInc.className = 'quick-step-btn';
+            hpInc.setAttribute('data-hp-step', '1');
+            hpInc.setAttribute('aria-label', 'Increase current HP by 1');
+            hpInc.textContent = '+1';
+
+            hpControls.append(hpDec, hpCurrentInput, slash, hpMaxInput, hpInc);
+            hpCard.append(hpLabel, hpControls);
+
+            vitalsTop.append(
+                hpCard,
+                makeNumberInputCard('Defense', 'defense', character.defense ?? 10, 0, 999),
+                makeNumberInputCard('Speed', 'speed', character.speed ?? 10, 0, 999),
+                makeNumberInputCard('Healing Rate', 'healing_rate', character.healing_rate ?? 0, 0, 999),
+            );
+
+            const vitalsBottom = document.createElement('div');
+            vitalsBottom.className = 'quick-edit-secondary';
+            vitalsBottom.append(
+                makeNumberInputCard('Insanity', 'insanity', character.insanity ?? 0, 0, 99, { isTaint: true }),
+                makeNumberInputCard('Corruption', 'corruption', character.corruption ?? 0, 0, 99, { isTaint: true }),
+                makeStatTile('Size', String(character.size || '1')),
+            );
+
+            vitalsSection.append(vitalsTop, vitalsBottom);
+            form.appendChild(vitalsSection);
+
+            const attrsSection = makeSection('Attributes & Combat Reference');
+            const attrsRow = document.createElement('div');
+            attrsRow.className = 'quick-attrs-row';
+
+            const attributes = Array.isArray(character.attributes) ? character.attributes : [];
+            attributes.forEach((attr) => {
+                const chip = document.createElement('div');
+                chip.className = 'quick-attr-chip';
+
+                const lbl = document.createElement('span');
+                lbl.className = 'quick-stat-label';
+                lbl.textContent = attr.short || attr.label || '';
+
+                const mod = document.createElement('strong');
+                mod.className = 'quick-attr-mod';
+                mod.textContent = attr.modifier || '+0';
+
+                const score = document.createElement('span');
+                score.className = 'quick-attr-score';
+                score.textContent = `Score ${attr.score ?? 10}`;
+
+                chip.append(lbl, mod, score);
+                attrsRow.appendChild(chip);
+            });
+
+            const percChip = document.createElement('div');
+            percChip.className = 'quick-attr-chip';
+            const percLbl = document.createElement('span');
+            percLbl.className = 'quick-stat-label';
+            percLbl.textContent = 'PER';
+            const percVal = document.createElement('strong');
+            percVal.className = 'quick-attr-mod';
+            percVal.textContent = String(character.perception ?? 10);
+            const percSub = document.createElement('span');
+            percSub.className = 'quick-attr-score';
+            percSub.textContent = 'Perception';
+            percChip.append(percLbl, percVal, percSub);
+
+            const powerChip = document.createElement('div');
+            powerChip.className = 'quick-attr-chip';
+            const powerLbl = document.createElement('span');
+            powerLbl.className = 'quick-stat-label';
+            powerLbl.textContent = 'PWR';
+            const powerVal = document.createElement('strong');
+            powerVal.className = 'quick-attr-mod';
+            powerVal.textContent = String(character.power ?? 0);
+            const powerSub = document.createElement('span');
+            powerSub.className = 'quick-attr-score';
+            powerSub.textContent = 'Power';
+            powerChip.append(powerLbl, powerVal, powerSub);
+
+            attrsRow.append(percChip, powerChip);
+            attrsSection.appendChild(attrsRow);
+            form.appendChild(attrsSection);
+
+            const weaponsSection = makeSection('Weapons & Attacks');
+            const weaponsList = document.createElement('div');
+            weaponsList.className = 'quick-ref-list';
+            const weapons = Array.isArray(character.weapons) ? character.weapons : [];
+            if (weapons.length === 0) {
+                weaponsList.appendChild(makeInfoBox('Equipped Weapons', 'No weapons recorded yet. Add them in Full Scroll.', true));
+            } else {
+                weapons.forEach((weapon) => {
+                    const row = document.createElement('div');
+                    row.className = 'quick-ref-item';
+
+                    const main = document.createElement('div');
+                    main.className = 'quick-ref-main';
+
+                    const wName = document.createElement('span');
+                    wName.className = 'quick-ref-name';
+                    wName.textContent = weapon.name || '';
+                    main.appendChild(wName);
+
+                    const metaBits = [weapon.grip, weapon.damage ? `Dmg ${weapon.damage}` : '', weapon.properties]
+                        .filter((part) => part && part.trim() !== '');
+                    if (metaBits.length > 0) {
+                        const wMeta = document.createElement('span');
+                        wMeta.className = 'quick-ref-meta';
+                        wMeta.textContent = metaBits.join(' · ');
+                        main.appendChild(wMeta);
+                    }
+
+                    row.appendChild(main);
+
+                    if (weapon.attack_bonus && weapon.attack_bonus.trim() !== '') {
+                        const hitBadge = document.createElement('span');
+                        hitBadge.className = 'quick-ref-badge';
+                        hitBadge.textContent = `${weapon.attack_bonus} to hit`;
+                        row.appendChild(hitBadge);
+                    }
+
+                    weaponsList.appendChild(row);
+                });
+            }
+            weaponsSection.appendChild(weaponsList);
+            form.appendChild(weaponsSection);
+
+            const features = Array.isArray(character.features) ? character.features : [];
+            if (features.length > 0) {
+                const featuresSection = makeSection('Trackable Features');
+                const featuresList = document.createElement('div');
+                featuresList.className = 'quick-ref-list';
+                features.forEach((feature) => {
+                    featuresList.appendChild(buildResourceCounterRow(feature, 'feature'));
+                });
+                featuresSection.appendChild(featuresList);
+                form.appendChild(featuresSection);
+            }
+
+            const spells = Array.isArray(character.spells) ? character.spells : [];
+            if (spells.length > 0) {
+                const spellsSection = makeSection('Spells & Castings');
+                const spellsList = document.createElement('div');
+                spellsList.className = 'quick-ref-list';
+                spells.forEach((spell) => {
+                    spellsList.appendChild(buildResourceCounterRow(spell, 'spell'));
+                });
+                spellsSection.appendChild(spellsList);
+                form.appendChild(spellsSection);
+            }
+
+            form.addEventListener('input', () => {
+                setStatus('Unsaved changes', 'is-dirty');
+            });
+
+            form.addEventListener('click', (event) => {
+                const hpStepBtn = event.target instanceof Element ? event.target.closest('[data-hp-step]') : null;
+                if (hpStepBtn) {
+                    const delta = Number.parseInt(hpStepBtn.getAttribute('data-hp-step') || '0', 10);
+                    const maxVal = Math.max(1, Number.parseInt(hpMaxInput.value || '1', 10) || 1);
+                    const currVal = Math.max(0, Number.parseInt(hpCurrentInput.value || '0', 10) || 0);
+                    const nextVal = Math.max(0, Math.min(maxVal, currVal + delta));
+                    hpCurrentInput.value = String(nextVal);
+                    setStatus('Unsaved changes', 'is-dirty');
+                    return;
+                }
+
+                const counterStepBtn = event.target instanceof Element ? event.target.closest('[data-quick-step]') : null;
+                if (counterStepBtn) {
+                    const container = counterStepBtn.closest('[data-quick-counter]');
+                    if (!container) {
+                        return;
+                    }
+
+                    const delta = Number.parseInt(counterStepBtn.getAttribute('data-quick-step') || '0', 10);
+                    const usesMax = Math.max(0, Number.parseInt(container.getAttribute('data-uses-max') || '0', 10) || 0);
+                    const usesCurrent = Math.max(0, Number.parseInt(container.getAttribute('data-uses-current') || '0', 10) || 0);
+                    const nextVal = Math.max(0, Math.min(usesMax, usesCurrent + delta));
+
+                    container.setAttribute('data-uses-current', String(nextVal));
+                    const readout = container.querySelector('.quick-counter-readout');
+                    if (readout) {
+                        readout.textContent = `${nextVal} / ${usesMax}`;
+                    }
+                    setStatus('Unsaved changes', 'is-dirty');
+                }
+            });
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (isSaving || !activeCharacter) {
+                    return;
+                }
+
+                await saveQuickForm(form);
+            });
+
+            bodyEl.replaceChildren(form);
+        }
+
+        function syncPlayerCardInTable(character) {
+            const card = playersPanel.querySelector(`.player-card[data-character-id="${character.id}"]`);
+            if (!card) {
+                return;
+            }
+
+            const defValueEl = card.querySelector('.ac-value');
+            if (defValueEl) {
+                defValueEl.textContent = String(character.defense ?? 10);
+            }
+
+            const hpCurrent = Math.max(0, Number(character.hp_current) || 0);
+            const hpMax = Math.max(1, Number(character.hp_max) || 1);
+
+            const hpNumbersEl = card.querySelector('.hp-numbers');
+            if (hpNumbersEl) {
+                const strong = document.createElement('strong');
+                strong.textContent = String(hpCurrent);
+                hpNumbersEl.replaceChildren(strong, document.createTextNode(` / ${hpMax}`));
+            }
+
+            const hpProgressEl = card.querySelector('progress.hp-bar');
+            if (hpProgressEl) {
+                hpProgressEl.value = hpCurrent;
+                hpProgressEl.max = hpMax;
+                hpProgressEl.setAttribute('aria-label', `Hit points for ${character.name}: ${hpCurrent} of ${hpMax}`);
+            }
+        }
+
+        async function saveQuickForm(form) {
+            if (!activeCharacter) {
+                return;
+            }
+
+            isSaving = true;
+            if (saveBtnEl) {
+                saveBtnEl.disabled = true;
+            }
+            setError('');
+            setStatus('Saving...', 'is-dirty');
+
+            const readIntField = (fieldName, fallback) => {
+                const input = form.elements.namedItem(fieldName);
+                if (!(input instanceof HTMLInputElement)) {
+                    return fallback;
+                }
+                const parsed = Number.parseInt(input.value, 10);
+                return Number.isNaN(parsed) ? input.value : parsed;
+            };
+
+            const collectCounters = (typeKey) => {
+                const map = {};
+                form.querySelectorAll(`[data-quick-counter="${typeKey}"]`).forEach((el) => {
+                    const itemId = el.getAttribute('data-item-id');
+                    const usesCurrent = Number.parseInt(el.getAttribute('data-uses-current') || '0', 10);
+                    if (itemId && !Number.isNaN(usesCurrent)) {
+                        map[itemId] = usesCurrent;
+                    }
+                });
+                return map;
+            };
+
+            const payload = {
+                hp_current: readIntField('hp_current', activeCharacter.hp_current),
+                hp_max: readIntField('hp_max', activeCharacter.hp_max),
+                defense: readIntField('defense', activeCharacter.defense),
+                speed: readIntField('speed', activeCharacter.speed),
+                healing_rate: readIntField('healing_rate', activeCharacter.healing_rate),
+                insanity: readIntField('insanity', activeCharacter.insanity),
+                corruption: readIntField('corruption', activeCharacter.corruption),
+                feature_uses: collectCounters('feature'),
+                spell_uses: collectCounters('spell'),
+            };
+
+            try {
+                const response = await fetch(
+                    `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(String(activeCharacter.id))}/quick`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: JSON.stringify(payload),
+                    },
+                );
+
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    data = null;
+                }
+
+                if (!response.ok || !data || data.ok !== true || !data.character) {
+                    const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                        ? data.error
+                        : 'Could not save changes to character scroll.';
+                    setError(errMsg);
+                    setStatus('Save failed', 'is-dirty');
+                    return;
+                }
+
+                activeCharacter = data.character;
+                buildQuickEditBody(activeCharacter);
+                syncPlayerCardInTable(activeCharacter);
+                setStatus(`Saved to scroll at ${formatTime(new Date())}`, 'is-saved');
+                announce(`Updated ${activeCharacter.name} on character scroll.`);
+            } catch (networkError) {
+                setError('Network error while saving character scroll.');
+                setStatus('Save failed', 'is-dirty');
+            } finally {
+                isSaving = false;
+                if (saveBtnEl) {
+                    saveBtnEl.disabled = false;
+                }
+            }
+        }
+
+        function renderCharacter(character) {
+            activeCharacter = character;
+
+            if (titleEl) {
+                titleEl.textContent = character.name || 'Character Scroll';
+            }
+            if (subtitleEl) {
+                subtitleEl.textContent = character.subtitle || '';
+            }
+            renderAvatar(character.avatar_path, character.name || 'Character');
+
+            const isEditable = Boolean(character.can_edit);
+            if (modeBadgeEl) {
+                modeBadgeEl.textContent = isEditable ? 'Quick Edit' : 'View Only';
+                modeBadgeEl.classList.toggle('is-editable', isEditable);
+                modeBadgeEl.classList.toggle('is-readonly', !isEditable);
+                modeBadgeEl.hidden = false;
+            }
+
+            if (isEditable) {
+                buildQuickEditBody(character);
+                setStatus('Changes sync to full character scroll on save.', null);
+                if (fullLinkEl && character.full_scroll_url) {
+                    fullLinkEl.href = character.full_scroll_url;
+                    fullLinkEl.hidden = false;
+                }
+                if (saveBtnEl) {
+                    saveBtnEl.hidden = false;
+                    saveBtnEl.disabled = false;
+                }
+            } else {
+                buildReadOnlyBody(character);
+                setStatus('Companion view — private history, inventory & taint are hidden.', null);
+                if (fullLinkEl) {
+                    fullLinkEl.hidden = true;
+                }
+                if (saveBtnEl) {
+                    saveBtnEl.hidden = true;
+                }
+            }
+
+            if (bodyEl) {
+                bodyEl.hidden = false;
+            }
+            if (footerEl) {
+                footerEl.hidden = false;
+            }
+        }
+
+        async function openQuickScroll(triggerButton) {
+            const characterId = (triggerButton.getAttribute('data-character-id') || '').trim();
+            if (!characterId) {
+                return;
+            }
+
+            lastTrigger = triggerButton;
+            requestToken += 1;
+            const currentToken = requestToken;
+            activeCharacter = null;
+
+            if (titleEl) {
+                titleEl.textContent = triggerButton.getAttribute('data-character-name') || 'Character Scroll';
+            }
+            if (subtitleEl) {
+                subtitleEl.textContent = '';
+            }
+            if (modeBadgeEl) {
+                modeBadgeEl.hidden = true;
+            }
+            renderAvatar(null, 'Character');
+            setError('');
+            if (loadingEl) {
+                loadingEl.hidden = false;
+            }
+            if (bodyEl) {
+                bodyEl.hidden = true;
+                bodyEl.replaceChildren();
+            }
+            if (footerEl) {
+                footerEl.hidden = true;
+            }
+
+            if (!modal.open) {
+                modal.showModal();
+            }
+
+            try {
+                const response = await fetch(
+                    `/campaigns/${encodeURIComponent(campaignId)}/characters/${encodeURIComponent(characterId)}/quick`,
+                    {
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                    },
+                );
+
+                if (currentToken !== requestToken) {
+                    return;
+                }
+
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    data = null;
+                }
+
+                if (loadingEl) {
+                    loadingEl.hidden = true;
+                }
+
+                if (!response.ok || !data || data.ok !== true || !data.character) {
+                    const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                        ? data.error
+                        : 'Could not load this character scroll.';
+                    setError(errMsg);
+                    return;
+                }
+
+                renderCharacter(data.character);
+            } catch (networkError) {
+                if (currentToken !== requestToken) {
+                    return;
+                }
+                if (loadingEl) {
+                    loadingEl.hidden = true;
+                }
+                setError('Network error while loading character scroll.');
+            }
+        }
+
+        function closeModal() {
+            if (modal.open) {
+                modal.close();
+            }
+        }
+
+        playersPanel.addEventListener('click', (event) => {
+            const card = event.target instanceof Element
+                ? event.target.closest('.player-card[data-character-id]')
+                : null;
+            if (!card) {
+                return;
+            }
+
+            openQuickScroll(card);
+        });
+
+        if (closeBtn) {
+            closeBtn.addEventListener('click', closeModal);
+        }
+
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) {
+                closeModal();
+            }
+        });
+
+        modal.addEventListener('close', () => {
+            requestToken += 1;
+            activeCharacter = null;
+            if (lastTrigger && lastTrigger.isConnected) {
+                lastTrigger.focus();
+            }
+            lastTrigger = null;
+        });
+    }
+
     initRoomCodeCopy();
     initDmNotes();
+    initQuickCharacterOverlay();
     updateFormula();
     syncLogVisibility();
 })();
