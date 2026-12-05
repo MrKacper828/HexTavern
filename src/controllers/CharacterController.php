@@ -6,6 +6,9 @@ namespace App\Controller;
 
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
+use App\Service\AvatarUploader;
+use RuntimeException;
+use Throwable;
 
 final class CharacterController extends AppController
 {
@@ -202,6 +205,19 @@ final class CharacterController extends AppController
         $features = $this->extractFeaturesFromPost($_POST);
         $spells = $this->extractSpellsFromPost($_POST);
 
+        $avatarUploader = new AvatarUploader();
+        $removeAvatar = (string) ($_POST['remove_avatar'] ?? '') === '1';
+        $hasNewAvatar = $avatarUploader->hasUploadedFile($_FILES, 'avatar');
+        $uploadedAvatarPath = null;
+
+        if ($errors === [] && $hasNewAvatar) {
+            try {
+                $uploadedAvatarPath = $avatarUploader->upload($_FILES['avatar']);
+            } catch (RuntimeException $exception) {
+                $errors[] = $exception->getMessage();
+            }
+        }
+
         if ($errors !== []) {
             http_response_code(422);
             $draftCharacter = array_merge($existing, $data, [
@@ -225,7 +241,28 @@ final class CharacterController extends AppController
             return;
         }
 
-        $characterRepository->updateFull($campaignId, $characterId, $data, $weapons, $features, $spells);
+        try {
+            $characterRepository->updateFull($campaignId, $characterId, $data, $weapons, $features, $spells);
+
+            $oldAvatarPath = isset($existing['avatar_path']) && is_string($existing['avatar_path'])
+                ? $existing['avatar_path']
+                : null;
+
+            if ($uploadedAvatarPath !== null) {
+                $characterRepository->updateAvatarPath($campaignId, $characterId, $uploadedAvatarPath);
+                $avatarUploader->delete($oldAvatarPath);
+            } elseif ($removeAvatar && $oldAvatarPath !== null) {
+                $characterRepository->updateAvatarPath($campaignId, $characterId, null);
+                $avatarUploader->delete($oldAvatarPath);
+            }
+        } catch (Throwable $exception) {
+            if ($uploadedAvatarPath !== null) {
+                $avatarUploader->delete($uploadedAvatarPath);
+            }
+
+            throw $exception;
+        }
+
         $this->setFlash('character_saved', 'Character scroll saved.');
 
         $this->redirect('/campaigns/' . $campaignId . '/characters/' . $characterId . '?tab=' . $activeTab);
@@ -322,6 +359,11 @@ final class CharacterController extends AppController
             ]);
             return;
         }
+
+        $deletedAvatarPath = isset($deleted['avatar_path']) && is_string($deleted['avatar_path'])
+            ? $deleted['avatar_path']
+            : null;
+        (new AvatarUploader())->delete($deletedAvatarPath);
 
         if ($isJsonRequest) {
             $this->jsonResponse([

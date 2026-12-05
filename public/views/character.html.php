@@ -115,6 +115,7 @@ $navbarContent = ob_get_clean();
         <form
             method="post"
             action="/campaigns/<?= $safeCampaignId ?>/characters/<?= $safeCharacterId ?>"
+            enctype="multipart/form-data"
             class="scroll-sheet"
             id="character-scroll-form"
             novalidate
@@ -123,12 +124,50 @@ $navbarContent = ob_get_clean();
 
             <header class="scroll-header">
                 <div class="scroll-identity-row">
-                    <div class="scroll-portrait<?= $rawAvatarPath === '' ? ' scroll-portrait-placeholder' : '' ?>">
-                        <?php if ($rawAvatarPath !== ''): ?>
-                            <img src="<?= $escape($rawAvatarPath) ?>" alt="Portrait of <?= $escape($character['name'] ?? 'Character') ?>">
-                        <?php else: ?>
-                            <i class="fa-solid fa-user" aria-hidden="true"></i>
-                        <?php endif; ?>
+                    <div class="scroll-portrait-column">
+                        <div class="scroll-portrait<?= $rawAvatarPath === '' ? ' scroll-portrait-placeholder' : '' ?>" id="portrait-preview-box">
+                            <img
+                                id="portrait-preview-img"
+                                src="<?= $escape($rawAvatarPath) ?>"
+                                alt="Portrait of <?= $escape($character['name'] ?? 'Character') ?>"
+                                <?= $rawAvatarPath === '' ? 'hidden' : '' ?>
+                            >
+                            <i
+                                id="portrait-placeholder-icon"
+                                class="fa-solid fa-user"
+                                aria-hidden="true"
+                                <?= $rawAvatarPath !== '' ? 'hidden' : '' ?>
+                            ></i>
+                        </div>
+
+                        <div class="portrait-actions">
+                            <input
+                                type="file"
+                                id="avatar-file-input"
+                                name="avatar"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="sr-only"
+                            >
+                            <label for="avatar-file-input" class="portrait-upload-btn">
+                                <i class="fa-solid fa-camera" aria-hidden="true"></i>
+                                <span id="portrait-upload-label"><?= $rawAvatarPath !== '' ? 'Change' : 'Upload' ?></span>
+                            </label>
+
+                            <input type="hidden" name="remove_avatar" id="remove-avatar-input" value="0">
+                            <button
+                                type="button"
+                                id="remove-portrait-btn"
+                                class="portrait-remove-btn"
+                                <?= $rawAvatarPath === '' ? 'hidden' : '' ?>
+                                title="Remove portrait"
+                                aria-label="Remove portrait"
+                            >
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                <span>Remove</span>
+                            </button>
+                        </div>
+
+                        <span id="portrait-hint" class="portrait-hint">JPG, PNG, WebP · max 2 MB</span>
                     </div>
 
                     <div class="scroll-identity-fields">

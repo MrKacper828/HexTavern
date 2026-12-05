@@ -28,6 +28,19 @@
     const addSpellBtn = document.getElementById('add-spell-btn');
     const spellTemplate = document.getElementById('spell-row-template');
 
+    const avatarInput = document.getElementById('avatar-file-input');
+    const portraitBox = document.getElementById('portrait-preview-box');
+    const portraitImg = document.getElementById('portrait-preview-img');
+    const portraitPlaceholder = document.getElementById('portrait-placeholder-icon');
+    const portraitUploadLabel = document.getElementById('portrait-upload-label');
+    const removeAvatarInput = document.getElementById('remove-avatar-input');
+    const removePortraitBtn = document.getElementById('remove-portrait-btn');
+    const portraitHint = document.getElementById('portrait-hint');
+
+    const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+    const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    let activeObjectUrl = null;
+
     function announce(message) {
         if (feedback && message) {
             feedback.textContent = message;
@@ -264,6 +277,107 @@
     });
 
     form.addEventListener('change', markDirty);
+
+    function revokeActiveObjectUrl() {
+        if (activeObjectUrl !== null) {
+            URL.revokeObjectURL(activeObjectUrl);
+            activeObjectUrl = null;
+        }
+    }
+
+    function setPortraitHint(message, isError) {
+        if (!portraitHint) {
+            return;
+        }
+
+        portraitHint.textContent = message;
+        portraitHint.classList.toggle('is-error', Boolean(isError));
+    }
+
+    if (avatarInput) {
+        avatarInput.addEventListener('change', () => {
+            const file = avatarInput.files && avatarInput.files[0];
+            if (!file) {
+                return;
+            }
+
+            if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
+                avatarInput.value = '';
+                const msg = 'Use JPG, PNG, or WebP format.';
+                setPortraitHint(msg, true);
+                announce(msg);
+                return;
+            }
+
+            if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) {
+                avatarInput.value = '';
+                const msg = 'Image must be 2 MB or smaller.';
+                setPortraitHint(msg, true);
+                announce(msg);
+                return;
+            }
+
+            revokeActiveObjectUrl();
+            activeObjectUrl = URL.createObjectURL(file);
+
+            if (portraitImg) {
+                portraitImg.src = activeObjectUrl;
+                portraitImg.hidden = false;
+            }
+            if (portraitPlaceholder) {
+                portraitPlaceholder.hidden = true;
+            }
+            if (portraitBox) {
+                portraitBox.classList.remove('scroll-portrait-placeholder');
+            }
+            if (removeAvatarInput) {
+                removeAvatarInput.value = '0';
+            }
+            if (removePortraitBtn) {
+                removePortraitBtn.hidden = false;
+            }
+            if (portraitUploadLabel) {
+                portraitUploadLabel.textContent = 'Change';
+            }
+
+            setPortraitHint(`Selected: ${file.name}`, false);
+            markDirty();
+            announce('Portrait preview updated. Save to apply.');
+        });
+    }
+
+    if (removePortraitBtn) {
+        removePortraitBtn.addEventListener('click', () => {
+            revokeActiveObjectUrl();
+
+            if (avatarInput) {
+                avatarInput.value = '';
+            }
+            if (portraitImg) {
+                portraitImg.hidden = true;
+                portraitImg.removeAttribute('src');
+            }
+            if (portraitPlaceholder) {
+                portraitPlaceholder.hidden = false;
+            }
+            if (portraitBox) {
+                portraitBox.classList.add('scroll-portrait-placeholder');
+            }
+            if (removeAvatarInput) {
+                removeAvatarInput.value = '1';
+            }
+            removePortraitBtn.hidden = true;
+            if (portraitUploadLabel) {
+                portraitUploadLabel.textContent = 'Upload';
+            }
+
+            setPortraitHint('Portrait will be removed on save.', false);
+            markDirty();
+            announce('Portrait marked for removal. Save to apply.');
+        });
+    }
+
+    window.addEventListener('beforeunload', revokeActiveObjectUrl);
 
     syncRepeatableStates();
 })();
