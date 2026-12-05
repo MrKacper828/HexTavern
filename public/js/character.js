@@ -7,7 +7,7 @@
     const activeTabInput = document.getElementById('active-tab-input');
     const tabButtons = Array.from(document.querySelectorAll('.scroll-tab-btn[data-tab]'));
     const tabPanels = Array.from(document.querySelectorAll('.scroll-panel[data-tab-panel]'));
-    const dirtyStatus = document.getElementById('scroll-dirty-status');
+    const dirtyIndicators = Array.from(document.querySelectorAll('[data-dirty-indicator]'));
     const feedback = document.getElementById('character-feedback');
     const spellsTabCount = document.getElementById('spells-tab-count');
     const activePathDisplay = document.getElementById('header-active-path');
@@ -41,16 +41,44 @@
     const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     let activeObjectUrl = null;
 
+    const unsavedModal = document.getElementById('unsaved-changes-modal');
+    const unsavedStayBtn = document.querySelector('[data-unsaved-stay]');
+    const unsavedLeaveBtn = document.querySelector('[data-unsaved-leave]');
+    const initiallyDirty = form.getAttribute('data-initial-dirty') === 'true';
+    let isDirty = initiallyDirty;
+    let allowUnload = false;
+    let pendingNavigation = null;
+    let lastLeaveTrigger = null;
+
+    function serializeFormState() {
+        const entries = [];
+        const formData = new FormData(form);
+
+        for (const [key, value] of formData.entries()) {
+            if (key === 'active_tab' || key === 'avatar') {
+                continue;
+            }
+            entries.push([key, typeof value === 'string' ? value : '']);
+        }
+
+        return JSON.stringify(entries);
+    }
+
+    const initialSnapshot = serializeFormState();
+
     function announce(message) {
         if (feedback && message) {
             feedback.textContent = message;
         }
     }
 
-    function markDirty() {
-        if (dirtyStatus) {
-            dirtyStatus.hidden = false;
-        }
+    function syncDirtyState() {
+        const hasSelectedAvatarFile = Boolean(avatarInput && avatarInput.files && avatarInput.files.length > 0);
+        isDirty = initiallyDirty || hasSelectedAvatarFile || serializeFormState() !== initialSnapshot;
+
+        dirtyIndicators.forEach((indicator) => {
+            indicator.hidden = !isDirty;
+        });
     }
 
     function formatModifier(score) {
@@ -183,7 +211,7 @@
         const fragment = template.content.cloneNode(true);
         listContainer.appendChild(fragment);
         syncRepeatableStates();
-        markDirty();
+        syncDirtyState();
 
         const addedItem = listContainer.lastElementChild;
         const firstInput = addedItem ? addedItem.querySelector('input[type="text"]') : null;
@@ -219,7 +247,7 @@
             if (item) {
                 item.remove();
                 syncRepeatableStates();
-                markDirty();
+                syncDirtyState();
                 announce('Row removed.');
             }
             return;
@@ -244,12 +272,12 @@
             const nextVal = Math.max(0, Math.min(maxVal, currVal + delta));
 
             currentInput.value = String(nextVal);
-            markDirty();
+            syncDirtyState();
         }
     });
 
     form.addEventListener('input', (event) => {
-        markDirty();
+        syncDirtyState();
 
         const target = event.target;
         if (!(target instanceof HTMLInputElement)) {
@@ -276,7 +304,7 @@
         }
     });
 
-    form.addEventListener('change', markDirty);
+    form.addEventListener('change', syncDirtyState);
 
     function revokeActiveObjectUrl() {
         if (activeObjectUrl !== null) {
@@ -341,7 +369,7 @@
             }
 
             setPortraitHint(`Selected: ${file.name}`, false);
-            markDirty();
+            syncDirtyState();
             announce('Portrait preview updated. Save to apply.');
         });
     }
@@ -372,12 +400,138 @@
             }
 
             setPortraitHint('Portrait will be removed on save.', false);
-            markDirty();
+            syncDirtyState();
             announce('Portrait marked for removal. Save to apply.');
         });
     }
 
-    window.addEventListener('beforeunload', revokeActiveObjectUrl);
+    function openUnsavedModal(navigationAction) {
+        if (!unsavedModal || typeof unsavedModal.showModal !== 'function') {
+            allowUnload = true;
+            isDirty = false;
+            if (navigationAction.type === 'link') {
+                window.location.assign(navigationAction.href);
+            } else if (navigationAction.type === 'form') {
+                navigationAction.form.submit();
+            }
+            return;
+        }
+
+        pendingNavigation = navigationAction;
+        lastLeaveTrigger = navigationAction.trigger instanceof HTMLElement ? navigationAction.trigger : null;
+        unsavedModal.showModal();
+    }
+
+    function closeUnsavedModal() {
+        if (unsavedModal && unsavedModal.open) {
+            unsavedModal.close();
+        }
+    }
+
+    if (unsavedStayBtn) {
+        unsavedStayBtn.addEventListener('click', closeUnsavedModal);
+    }
+
+    if (unsavedLeaveBtn) {
+        unsavedLeaveBtn.addEventListener('click', () => {
+            const action = pendingNavigation;
+            pendingNavigation = null;
+            allowUnload = true;
+            isDirty = false;
+            closeUnsavedModal();
+
+            if (!action) {
+                return;
+            }
+
+            if (action.type === 'link') {
+                window.location.assign(action.href);
+            } else if (action.type === 'form') {
+                action.form.submit();
+            }
+        });
+    }
+
+    if (unsavedModal) {
+        unsavedModal.addEventListener('click', (event) => {
+            if (event.target === unsavedModal) {
+                closeUnsavedModal();
+            }
+        });
+
+        unsavedModal.addEventListener('close', () => {
+            pendingNavigation = null;
+            if (lastLeaveTrigger && lastLeaveTrigger.isConnected) {
+                lastLeaveTrigger.focus();
+            }
+            lastLeaveTrigger = null;
+        });
+    }
+
+    document.addEventListener('click', (event) => {
+        if (!isDirty || allowUnload || event.defaultPrevented) {
+            return;
+        }
+
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!link) {
+            return;
+        }
+
+        const rawHref = (link.getAttribute('href') || '').trim();
+        if (
+            rawHref === ''
+            || rawHref.startsWith('#')
+            || rawHref.startsWith('mailto:')
+            || rawHref.startsWith('tel:')
+            || rawHref.startsWith('javascript:')
+            || link.target === '_blank'
+            || link.hasAttribute('download')
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+        openUnsavedModal({
+            type: 'link',
+            href: link.href,
+            trigger: link,
+        });
+    });
+
+    document.addEventListener('submit', (event) => {
+        if (event.target === form) {
+            allowUnload = true;
+            return;
+        }
+
+        if (!isDirty || allowUnload) {
+            return;
+        }
+
+        if (event.target instanceof HTMLFormElement) {
+            event.preventDefault();
+            openUnsavedModal({
+                type: 'form',
+                form: event.target,
+                trigger: document.activeElement,
+            });
+        }
+    });
+
+    window.addEventListener('beforeunload', (event) => {
+        if (isDirty && !allowUnload) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
+
+    window.addEventListener('pagehide', revokeActiveObjectUrl);
 
     syncRepeatableStates();
+    syncDirtyState();
 })();

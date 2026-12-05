@@ -79,22 +79,35 @@ $navbarContent = ob_get_clean();
 <main class="scroll-chamber">
     <div class="scroll-shell">
         <div class="scroll-topbar">
-            <?php if ($isGuest): ?>
-                <a href="/campaigns/<?= $safeCampaignId ?>" class="scroll-back-link">
-                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                    <span>Back to Table</span>
-                </a>
-            <?php else: ?>
-                <a href="/campaigns/<?= $safeCampaignId ?>/characters" class="scroll-back-link">
-                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                    <span>Back to Character Scrolls</span>
-                </a>
-            <?php endif; ?>
+            <div class="scroll-topbar-left">
+                <?php if ($isGuest): ?>
+                    <a href="/campaigns/<?= $safeCampaignId ?>" class="scroll-back-link">
+                        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        <span>Back to Table</span>
+                    </a>
+                <?php else: ?>
+                    <a href="/campaigns/<?= $safeCampaignId ?>/characters" class="scroll-back-link">
+                        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                        <span>Back to Character Scrolls</span>
+                    </a>
+                <?php endif; ?>
 
-            <span class="scroll-campaign-tag">
-                <i class="fa-solid fa-dungeon" aria-hidden="true"></i>
-                <span><?= $safeCampaignName ?></span>
-            </span>
+                <span class="scroll-campaign-tag">
+                    <i class="fa-solid fa-dungeon" aria-hidden="true"></i>
+                    <span><?= $safeCampaignName ?></span>
+                </span>
+            </div>
+
+            <div class="scroll-topbar-actions">
+                <span class="scroll-dirty-badge" data-dirty-indicator hidden>
+                    <i class="fa-solid fa-circle" aria-hidden="true"></i>
+                    <span>Unsaved changes</span>
+                </span>
+                <button type="submit" form="character-scroll-form" class="save-scroll-btn save-scroll-btn-top">
+                    <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
+                    <span>Save Scroll</span>
+                </button>
+            </div>
         </div>
 
         <?php if ($flashMessage !== ''): ?>
@@ -118,6 +131,7 @@ $navbarContent = ob_get_clean();
             enctype="multipart/form-data"
             class="scroll-sheet"
             id="character-scroll-form"
+            data-initial-dirty="<?= $errors !== [] ? 'true' : 'false' ?>"
             novalidate
         >
             <input type="hidden" name="active_tab" id="active-tab-input" value="<?= $safeActiveTab ?>">
@@ -764,7 +778,7 @@ $navbarContent = ob_get_clean();
             </div>
 
             <footer class="scroll-footer">
-                <span id="scroll-dirty-status" class="scroll-dirty-status" hidden>Unsaved changes</span>
+                <span id="scroll-dirty-status" class="scroll-dirty-status" data-dirty-indicator hidden>Unsaved changes</span>
                 <button type="submit" class="save-scroll-btn">
                     <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
                     <span>Save Character Scroll</span>
@@ -894,5 +908,31 @@ $navbarContent = ob_get_clean();
         </label>
     </div>
 </template>
+
+<dialog
+    id="unsaved-changes-modal"
+    class="unsaved-modal"
+    aria-labelledby="unsaved-modal-title"
+    aria-describedby="unsaved-modal-desc"
+>
+    <div class="unsaved-modal-content">
+        <div class="unsaved-modal-icon" aria-hidden="true">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h2 id="unsaved-modal-title" class="unsaved-modal-title">Unsaved changes on this scroll</h2>
+        <p id="unsaved-modal-desc" class="unsaved-modal-desc">
+            You have unsaved edits on this character scroll. If you leave now, those changes will be lost.
+        </p>
+        <div class="unsaved-modal-actions">
+            <button type="button" class="unsaved-stay-btn" data-unsaved-stay>
+                <span>Stay &amp; Keep Editing</span>
+            </button>
+            <button type="button" class="unsaved-leave-btn" data-unsaved-leave>
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                <span>Discard &amp; Leave</span>
+            </button>
+        </div>
+    </div>
+</dialog>
 
 <script src="/js/character.js" defer></script>
