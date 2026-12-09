@@ -9,6 +9,8 @@ use App\Model\Character;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use DateTimeImmutable;
+use PDOException;
+use RuntimeException;
 
 final class CampaignController extends AppController
 {
@@ -34,7 +36,95 @@ final class CampaignController extends AppController
             'campaigns' => $campaigns,
             'lastPlayedLabels' => $lastPlayedLabels,
             'activeCampaignId' => $this->resolveActiveCampaignId($campaigns),
+            'flashMessage' => $this->pullFlash('campaign_created'),
         ]);
+    }
+
+    public function create(): void
+    {
+        $this->requireDm();
+
+        $this->render('campaign-create', [
+            'pageTitle' => 'Forge New Campaign',
+            'activeCampaignId' => $this->getLastDmCampaignId(),
+            'errors' => [],
+            'old' => [
+                'name' => '',
+                'description' => '',
+            ],
+        ]);
+    }
+
+    public function store(): void
+    {
+        $this->requireDm();
+
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
+        $name = trim((string) ($_POST['name'] ?? ''));
+        $description = trim((string) ($_POST['description'] ?? ''));
+        $errors = [];
+
+        $nameLength = mb_strlen($name);
+        if ($nameLength < 2 || $nameLength > 120) {
+            $errors[] = 'Campaign name must be between 2 and 120 characters.';
+        }
+
+        if (mb_strlen($description) > 2000) {
+            $errors[] = 'Campaign description cannot exceed 2000 characters.';
+        }
+
+        $userId = $this->getCurrentUserId();
+        if ($userId === null) {
+            $this->redirect('/login');
+        }
+
+        if ($errors !== []) {
+            http_response_code(422);
+            $this->render('campaign-create', [
+                'pageTitle' => 'Forge New Campaign',
+                'activeCampaignId' => $this->getLastDmCampaignId(),
+                'errors' => $errors,
+                'old' => [
+                    'name' => $name,
+                    'description' => $description,
+                ],
+            ]);
+            return;
+        }
+
+        $campaignRepository = new CampaignRepository();
+        $newCampaignId = null;
+        $roomCode = '';
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $roomCode = $this->generateUniqueRoomCode($campaignRepository);
+
+            try {
+                $newCampaignId = $campaignRepository->create($userId, $name, $description, $roomCode);
+                break;
+            } catch (PDOException $exception) {
+                if ((string) $exception->getCode() === '23505' && $attempt < 4) {
+                    continue;
+                }
+
+                throw $exception;
+            }
+        }
+
+        if ($newCampaignId === null) {
+            throw new RuntimeException('Unable to allocate a unique campaign room code.');
+        }
+
+        $this->rememberLastDmCampaignId($newCampaignId);
+        $this->setFlash(
+            'campaign_created',
+            sprintf('Campaign "%s" created. Share room code %s with your players.', $name, $roomCode),
+        );
+
+        $this->redirect('/campaigns');
     }
 
     public function show(int $id): void
@@ -128,7 +218,18 @@ final class CampaignController extends AppController
             return;
         }
 
-        $campaignId = 1;
+        $campaign = (new CampaignRepository())->findByRoomCode($roomCode);
+        if ($campaign === null) {
+            $this->render('join', [
+                'pageTitle' => 'Dołączanie do rozgrywki',
+                'errors' => ['No campaign found for this room code.'],
+                'old' => [
+                    'room_code' => $roomCode,
+                    'username' => $username,
+                ],
+            ]);
+            return;
+        }
 
         $this->ensureSession();
         session_regenerate_id(true);
@@ -136,13 +237,33 @@ final class CampaignController extends AppController
         $_SESSION['user'] = [
             'name' => $username,
             'role' => 'guest',
-            'room_code' => $roomCode,
-            'campaign_id' => $campaignId,
+            'room_code' => $campaign->roomCode(),
+            'campaign_id' => $campaign->id(),
         ];
 
-        $this->resolveGuestCharacterId($campaignId);
+        $this->resolveGuestCharacterId($campaign->id());
 
-        $this->redirect('/campaigns/' . $campaignId);
+        $this->redirect('/campaigns/' . $campaign->id());
+    }
+
+    private function generateUniqueRoomCode(CampaignRepository $campaignRepository): string
+    {
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        $maxIndex = strlen($alphabet) - 1;
+
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $suffix = '';
+            for ($i = 0; $i < 6; $i++) {
+                $suffix .= $alphabet[random_int(0, $maxIndex)];
+            }
+
+            $code = 'HEX-' . $suffix;
+            if (!$campaignRepository->roomCodeExists($code)) {
+                return $code;
+            }
+        }
+
+        throw new RuntimeException('Could not generate a unique room code.');
     }
 
     private function canManageCampaign(Campaign $campaign): bool

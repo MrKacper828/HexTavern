@@ -55,7 +55,7 @@ $navbarContent = ob_get_clean();
                         type="text"
                         id="room-code"
                         name="room_code"
-                        placeholder="TAVERN-DRAGON-8265"
+                        placeholder="HEX-A7K9M2"
                         value="<?= htmlspecialchars((string) ($old['room_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                         required
                     >

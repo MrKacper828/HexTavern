@@ -25,6 +25,8 @@ $routing->get('/reset-password', SecurityController::class, 'resetPassword');
 $routing->post('/reset-password', SecurityController::class, 'resetPasswordPost');
 
 $routing->get('/campaigns', CampaignController::class, 'index');
+$routing->get('/campaigns/create', CampaignController::class, 'create');
+$routing->post('/campaigns/create', CampaignController::class, 'store');
 $routing->get('/campaigns/join', CampaignController::class, 'join');
 $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');

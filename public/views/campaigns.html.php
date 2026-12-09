@@ -33,11 +33,18 @@ $navbarContent = ob_get_clean();
     <div class="campaigns-shell">
         <header class="campaigns-header">
             <h1 class="campaigns-title">Campaign Manager</h1>
-            <button type="button" class="forge-campaign-btn" title="Creating new campaigns will be available soon">
+            <a href="/campaigns/create" class="forge-campaign-btn">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
                 <span>Forge New Campaign</span>
-            </button>
+            </a>
         </header>
+
+        <?php if (!empty($flashMessage)): ?>
+            <div class="campaigns-flash" role="status">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span><?= htmlspecialchars((string) $flashMessage, ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+        <?php endif; ?>
 
         <section class="campaigns-section" aria-labelledby="campaigns-list-heading">
             <h2 id="campaigns-list-heading" class="campaigns-section-title">
