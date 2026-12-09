@@ -14,7 +14,7 @@ final class CharacterController extends AppController
 {
     public function index(int $id): void
     {
-        $this->forbidGuest();
+        $this->requireDm();
 
         $campaignRepository = new CampaignRepository();
         $campaign = $campaignRepository->findByIdWithDm($id);
@@ -47,6 +47,8 @@ final class CharacterController extends AppController
 
     public function show(int $campaignId, int $characterId): void
     {
+        $this->requireAuthenticated();
+
         if ($this->getUserRole() === 'guest') {
             $guestCampaignId = $this->getGuestCampaignId();
             if ($campaignId !== $guestCampaignId) {
@@ -96,16 +98,19 @@ final class CharacterController extends AppController
 
     public function updatePost(int $campaignId, int $characterId): void
     {
+        $this->requireAuthenticated();
+
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $isGuest = $this->getUserRole() === 'guest';
         if ($isGuest) {
             $guestCampaignId = $this->getGuestCampaignId();
             $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);
 
             if ($campaignId !== $guestCampaignId || $characterId !== $ownCharacterId) {
-                http_response_code(403);
-                $this->render('not-found', [
-                    'pageTitle' => 'Access Denied',
-                ]);
+                $this->renderForbidden('You can only edit your own character scroll.');
                 return;
             }
         }
@@ -270,7 +275,11 @@ final class CharacterController extends AppController
 
     public function store(int $campaignId): void
     {
-        $this->forbidGuest();
+        $this->requireDm();
+
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
 
         $campaignRepository = new CampaignRepository();
         if ($campaignRepository->findByIdWithDm($campaignId) === null) {
@@ -295,6 +304,8 @@ final class CharacterController extends AppController
 
     public function myCharacter(int $campaignId): void
     {
+        $this->requireAuthenticated();
+
         if ($this->getUserRole() !== 'guest') {
             $this->redirect('/campaigns/' . $campaignId . '/characters');
         }
@@ -320,14 +331,10 @@ final class CharacterController extends AppController
     public function deletePost(int $campaignId, int $characterId): void
     {
         $isJsonRequest = $this->wantsJson();
+        $this->requireDm($isJsonRequest);
 
-        if ($this->getUserRole() === 'guest') {
-            if ($isJsonRequest) {
-                $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
-                return;
-            }
-
-            $this->forbidGuest();
+        if (!$this->verifyCsrfOrFail($isJsonRequest)) {
+            return;
         }
 
         $campaignRepository = new CampaignRepository();
@@ -378,6 +385,8 @@ final class CharacterController extends AppController
 
     public function quickShow(int $campaignId, int $characterId): void
     {
+        $this->requireAuthenticated(true);
+
         $isGuest = $this->getUserRole() === 'guest';
         if ($isGuest && $campaignId !== $this->getGuestCampaignId()) {
             $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
@@ -408,6 +417,12 @@ final class CharacterController extends AppController
 
     public function quickUpdate(int $campaignId, int $characterId): void
     {
+        $this->requireAuthenticated(true);
+
+        if (!$this->verifyCsrfOrFail(true)) {
+            return;
+        }
+
         if ($this->getUserRole() === 'guest') {
             $guestCampaignId = $this->getGuestCampaignId();
             $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);

@@ -29,6 +29,8 @@ abstract class AppController
             'userRole' => $userRole,
             'userName' => $userName,
             'guestCampaignId' => $guestCampaignId,
+            'csrfToken' => $this->csrfToken(),
+            'isAdmin' => $this->isAdmin(),
         ];
 
         extract(array_merge($globalVariables, $variables), EXTR_SKIP);
@@ -43,8 +45,156 @@ abstract class AppController
     protected function ensureSession(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
+            $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+            $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+            $isHttps = ($https !== '' && $https !== 'off') || $forwardedProto === 'https';
+
+            ini_set('session.use_strict_mode', '1');
+            session_set_cookie_params([
+                'lifetime' => 0,
+                'path' => '/',
+                'secure' => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
             session_start();
         }
+    }
+
+    protected function isPost(): bool
+    {
+        return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST';
+    }
+
+    protected function csrfToken(): string
+    {
+        $this->ensureSession();
+
+        $token = $_SESSION['csrf_token'] ?? null;
+        if (!is_string($token) || $token === '') {
+            $token = bin2hex(random_bytes(32));
+            $_SESSION['csrf_token'] = $token;
+        }
+
+        return $token;
+    }
+
+    protected function isCsrfTokenValid(?string $token): bool
+    {
+        $this->ensureSession();
+
+        $sessionToken = $_SESSION['csrf_token'] ?? null;
+        if (!is_string($sessionToken) || $sessionToken === '' || !is_string($token) || $token === '') {
+            return false;
+        }
+
+        return hash_equals($sessionToken, $token);
+    }
+
+    protected function verifyCsrfOrFail(bool $asJson = false): bool
+    {
+        $postToken = $_POST['csrf_token'] ?? null;
+        $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+
+        $token = (is_string($postToken) && $postToken !== '')
+            ? $postToken
+            : (is_string($headerToken) && $headerToken !== '' ? $headerToken : null);
+
+        if ($this->isCsrfTokenValid($token)) {
+            return true;
+        }
+
+        if ($asJson) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => 'Invalid or missing CSRF token.',
+            ], 403);
+
+            return false;
+        }
+
+        $this->renderForbidden('Your session or form token has expired. Please refresh the page and try again.');
+
+        return false;
+    }
+
+    protected function renderForbidden(
+        string $message = 'You do not have permission to access this resource.',
+        int $statusCode = 403,
+        string $title = 'Access Denied',
+    ): void {
+        http_response_code($statusCode);
+        $this->render('forbidden', [
+            'pageTitle' => $title,
+            'errorCode' => $statusCode,
+            'errorTitle' => $title,
+            'errorMessage' => $message,
+        ]);
+    }
+
+    protected function getCurrentUserId(): ?int
+    {
+        $this->ensureSession();
+
+        $userId = $_SESSION['user']['id'] ?? null;
+
+        return is_numeric($userId) && (int) $userId > 0 ? (int) $userId : null;
+    }
+
+    protected function isAdmin(): bool
+    {
+        return $this->getUserRole() === 'admin';
+    }
+
+    protected function isDmOrAdmin(): bool
+    {
+        return in_array($this->getUserRole(), ['dm', 'admin'], true);
+    }
+
+    protected function requireAuthenticated(bool $asJson = false): void
+    {
+        if ($this->getUserRole() !== null) {
+            return;
+        }
+
+        if ($asJson) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => 'Authentication required.',
+            ], 401);
+            exit;
+        }
+
+        if ($this->isPost()) {
+            $this->renderForbidden('Authentication required. Please sign in to continue.', 401, 'Authentication Required');
+            exit;
+        }
+
+        $this->redirect('/login');
+    }
+
+    protected function requireDm(bool $asJson = false): void
+    {
+        $this->requireAuthenticated($asJson);
+
+        if ($this->isDmOrAdmin()) {
+            return;
+        }
+
+        if ($asJson) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => 'Forbidden.',
+            ], 403);
+            exit;
+        }
+
+        if ($this->isPost()) {
+            $this->renderForbidden('Only Dungeon Masters can perform this action.');
+            exit;
+        }
+
+        $this->redirect('/campaigns/' . $this->getGuestCampaignId());
     }
 
     protected function getUserRole(): ?string
@@ -106,7 +256,7 @@ abstract class AppController
 
     protected function rememberLastDmCampaignId(int $campaignId): void
     {
-        if ($this->getUserRole() === 'guest') {
+        if (!$this->isDmOrAdmin()) {
             return;
         }
 
@@ -127,18 +277,11 @@ abstract class AppController
     {
         $role = $this->getUserRole();
 
-        if ($role === 'dm') {
+        if ($this->isDmOrAdmin()) {
             $this->redirect('/campaigns');
         }
 
         if ($role === 'guest') {
-            $this->redirect('/campaigns/' . $this->getGuestCampaignId());
-        }
-    }
-
-    protected function forbidGuest(): void
-    {
-        if ($this->getUserRole() === 'guest') {
             $this->redirect('/campaigns/' . $this->getGuestCampaignId());
         }
     }

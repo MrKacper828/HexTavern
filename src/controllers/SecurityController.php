@@ -18,6 +18,10 @@ final class SecurityController extends AppController
 
     public function loginPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->redirectIfAuthenticated();
 
         $email = trim((string) ($_POST['email'] ?? ''));
@@ -56,6 +60,10 @@ final class SecurityController extends AppController
 
     public function logoutPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->ensureSession();
 
         $_SESSION = [];
@@ -63,15 +71,14 @@ final class SecurityController extends AppController
         $sessionName = session_name();
         if (ini_get('session.use_cookies') && is_string($sessionName)) {
             $params = session_get_cookie_params();
-            setcookie(
-                $sessionName,
-                '',
-                time() - 42000,
-                (string) $params['path'],
-                (string) $params['domain'],
-                (bool) $params['secure'],
-                (bool) $params['httponly'],
-            );
+            setcookie($sessionName, '', [
+                'expires' => time() - 42000,
+                'path' => (string) $params['path'],
+                'domain' => (string) $params['domain'],
+                'secure' => (bool) $params['secure'],
+                'httponly' => (bool) $params['httponly'],
+                'samesite' => 'Lax',
+            ]);
         }
 
         session_destroy();
@@ -90,6 +97,10 @@ final class SecurityController extends AppController
 
     public function registerPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->redirectIfAuthenticated();
 
         $username = trim((string) ($_POST['username'] ?? ''));
@@ -140,6 +151,10 @@ final class SecurityController extends AppController
 
     public function forgotPasswordPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->redirectIfAuthenticated();
 
         $email = trim((string) ($_POST['email'] ?? ''));
@@ -172,6 +187,10 @@ final class SecurityController extends AppController
 
     public function resetPasswordPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->redirectIfAuthenticated();
 
         $password = (string) ($_POST['password'] ?? '');

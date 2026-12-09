@@ -13,7 +13,7 @@ final class CampaignController extends AppController
 {
     public function index(): void
     {
-        $this->forbidGuest();
+        $this->requireDm();
 
         $campaignRepository = new CampaignRepository();
         $rawCampaigns = $campaignRepository->findAllWithDm();
@@ -35,6 +35,8 @@ final class CampaignController extends AppController
 
     public function show(int $id): void
     {
+        $this->requireAuthenticated();
+
         if ($this->getUserRole() === 'guest' && $id !== $this->getGuestCampaignId()) {
             $this->redirect('/campaigns/' . $this->getGuestCampaignId());
         }
@@ -89,6 +91,10 @@ final class CampaignController extends AppController
 
     public function joinPost(): void
     {
+        if (!$this->verifyCsrfOrFail()) {
+            return;
+        }
+
         $this->redirectIfAuthenticated();
 
         $roomCode = trim((string) ($_POST['room_code'] ?? ''));
