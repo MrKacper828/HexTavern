@@ -37,6 +37,7 @@ $navbarContent = ob_get_clean();
             </div>
 
             <form method="post" action="/campaigns/<?= $safeCampaignId ?>/characters" class="new-character-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" class="new-scroll-btn">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     <span>New Character Scroll</span>

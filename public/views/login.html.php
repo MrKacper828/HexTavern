@@ -46,6 +46,7 @@ $navbarContent = ob_get_clean();
         <?php endif; ?>
 
         <form id="login" class="tome-form" method="post" action="/login">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="field-block">
                 <label for="email" class="field-label">Email</label>
                 <div class="field-input-wrap">

@@ -134,6 +134,7 @@ $navbarContent = ob_get_clean();
             data-initial-dirty="<?= $errors !== [] ? 'true' : 'false' ?>"
             novalidate
         >
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
             <input type="hidden" name="active_tab" id="active-tab-input" value="<?= $safeActiveTab ?>">
 
             <header class="scroll-header">

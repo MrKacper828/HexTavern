@@ -19,6 +19,11 @@
         }
     }
 
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
     function parseModifier() {
         if (!modifierInput) {
             return 0;
@@ -1156,6 +1161,7 @@
                             'Content-Type': 'application/json',
                             Accept: 'application/json',
                             'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-Token': getCsrfToken(),
                         },
                         body: JSON.stringify(payload),
                     },

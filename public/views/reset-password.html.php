@@ -46,6 +46,7 @@ $navbarContent = ob_get_clean();
         <?php endif; ?>
 
         <form id="reset-password-form" class="tome-form" method="post" action="/reset-password">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="field-block">
                 <div class="field-label-row">
                     <label for="password" class="field-label">New Password</label>

@@ -46,6 +46,7 @@ $navbarContent = ob_get_clean();
         <?php endif; ?>
 
         <form id="join-form" class="tome-form" method="post" action="/campaigns/join">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="field-block">
                 <label for="room-code" class="field-label">Room Code</label>
                 <div class="field-input-wrap">

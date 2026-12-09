@@ -43,6 +43,7 @@ $navbarContent = ob_get_clean();
         <?php endif; ?>
 
         <form id="register-form" class="tome-form" method="post" action="/register">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="field-block">
                 <label for="username" class="field-label">Username</label>
                 <div class="field-input-wrap">

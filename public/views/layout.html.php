@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
     <title>
         <?= htmlspecialchars($pageTitle ?? 'Aplikacja', ENT_QUOTES, 'UTF-8') ?>
     </title>
@@ -78,6 +79,7 @@
                             </a>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                 <button type="submit" class="user-dropdown-item user-dropdown-logout" role="menuitem">
                                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                                     <span>Leave Session</span>
@@ -90,6 +92,7 @@
                             </a>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
+                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                 <button type="submit" class="user-dropdown-item user-dropdown-logout" role="menuitem">
                                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
                                     <span>Log Out</span>

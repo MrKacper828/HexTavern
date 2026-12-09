@@ -17,6 +17,11 @@
     const feedback = document.getElementById('characters-feedback');
     const deleteTriggers = document.querySelectorAll('[data-delete-trigger]');
 
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
     let pendingCard = null;
     let pendingCharacterId = null;
     let pendingCharacterName = '';
@@ -109,6 +114,7 @@
                     headers: {
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': getCsrfToken(),
                     },
                 },
             );
