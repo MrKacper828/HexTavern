@@ -103,11 +103,4 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
             </div>
         </div>
     </section>
-
-    <div>
-        <p>Tymczasowe linki dla jeszcze nie wykonanych podstron:</p>
-        <p><a href="/campaigns">Zobacz Kampanie</a></p>
-        <p><a href="/campaigns/1">Zobacz główne okno gry danej kampanii</a></p>
-        <p><a href="/campaigns/1/characters">Zobacz karty postaci z danej kampanii</a></p>
-    </div>
 </main>
