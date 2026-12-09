@@ -8,3 +8,4 @@ docker/data/
 /vendor/
 public/uploads/avatars/*
 !public/uploads/avatars/.gitkeep
+*.local.md
