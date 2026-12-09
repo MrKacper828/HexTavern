@@ -156,6 +156,13 @@
     opacity: 1;
 }
 
+.campaign-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+}
+
 .campaign-meta {
     margin: 0;
     display: inline-flex;
@@ -168,6 +175,24 @@
 .campaign-meta i {
     color: var(--color-brand);
     font-size: 0.8125rem;
+}
+
+.campaign-owner-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.1875rem 0.625rem;
+    border-radius: 999rem;
+    background: rgba(255, 158, 44, 0.14);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.34);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #f6d7a7;
+}
+
+.campaign-owner-badge i {
+    color: var(--color-brand);
+    font-size: 0.6875rem;
 }
 
 /* Akcje po prawej stronie karty */
@@ -306,6 +331,16 @@
 }
 
 [data-theme="light"] .campaign-meta i {
+    color: #a04f00;
+}
+
+[data-theme="light"] .campaign-owner-badge {
+    background: rgba(255, 158, 44, 0.2);
+    border-color: rgba(160, 79, 0, 0.38);
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .campaign-owner-badge i {
     color: #a04f00;
 }
 

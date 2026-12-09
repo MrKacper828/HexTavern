@@ -4,29 +4,23 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Model\Character;
+use App\Model\CharacterFeature;
+use App\Model\CharacterSpell;
+use App\Model\CharacterWeapon;
+use DateTimeImmutable;
 use PDO;
 use Throwable;
 
 final class CharacterRepository extends Repository
 {
+    /**
+     * @return list<Character>
+     */
     public function findByCampaignId(int $campaignId): array
     {
         $statement = $this->connection->prepare(
-            'SELECT
-                id,
-                campaign_id,
-                player_name,
-                name,
-                avatar_path,
-                ancestry,
-                level,
-                novice_path,
-                expert_path,
-                master_path,
-                hp_current,
-                hp_max,
-                defense,
-                speed
+            'SELECT *
             FROM characters
             WHERE campaign_id = :campaign_id
             ORDER BY id ASC',
@@ -34,10 +28,13 @@ final class CharacterRepository extends Repository
         $statement->bindValue(':campaign_id', $campaignId, PDO::PARAM_INT);
         $statement->execute();
 
-        return $statement->fetchAll();
+        return array_map(
+            fn (array $row): Character => $this->mapCharacter($row),
+            $statement->fetchAll(),
+        );
     }
 
-    public function findFullById(int $campaignId, int $characterId): ?array
+    public function findFullById(int $campaignId, int $characterId): ?Character
     {
         $statement = $this->connection->prepare(
             'SELECT *
@@ -48,52 +45,61 @@ final class CharacterRepository extends Repository
         $statement->bindValue(':campaign_id', $campaignId, PDO::PARAM_INT);
         $statement->execute();
 
-        $character = $statement->fetch();
-        if ($character === false) {
+        $row = $statement->fetch();
+        if ($row === false) {
             return null;
         }
 
-        $character['weapons'] = $this->findChildRows(
-            'SELECT id, character_id, name, grip, damage, attack_bonus, properties, sort_order
-            FROM character_weapons
-            WHERE character_id = :character_id
-            ORDER BY sort_order ASC, id ASC',
-            $characterId,
+        $weapons = array_map(
+            fn (array $weaponRow): CharacterWeapon => $this->mapWeapon($weaponRow),
+            $this->findChildRows(
+                'SELECT id, character_id, name, grip, damage, attack_bonus, properties, sort_order
+                FROM character_weapons
+                WHERE character_id = :character_id
+                ORDER BY sort_order ASC, id ASC',
+                $characterId,
+            ),
         );
 
-        $character['features'] = $this->findChildRows(
-            'SELECT id, character_id, name, description, uses_current, uses_max, sort_order
-            FROM character_features
-            WHERE character_id = :character_id
-            ORDER BY sort_order ASC, id ASC',
-            $characterId,
+        $features = array_map(
+            fn (array $featureRow): CharacterFeature => $this->mapFeature($featureRow),
+            $this->findChildRows(
+                'SELECT id, character_id, name, description, uses_current, uses_max, sort_order
+                FROM character_features
+                WHERE character_id = :character_id
+                ORDER BY sort_order ASC, id ASC',
+                $characterId,
+            ),
         );
 
-        $character['spells'] = $this->findChildRows(
-            'SELECT
-                id,
-                character_id,
-                name,
-                tradition,
-                spell_type,
-                spell_rank,
-                uses_current,
-                uses_max,
-                requirements,
-                target_area,
-                duration,
-                description,
-                sort_order
-            FROM character_spells
-            WHERE character_id = :character_id
-            ORDER BY sort_order ASC, id ASC',
-            $characterId,
+        $spells = array_map(
+            fn (array $spellRow): CharacterSpell => $this->mapSpell($spellRow),
+            $this->findChildRows(
+                'SELECT
+                    id,
+                    character_id,
+                    name,
+                    tradition,
+                    spell_type,
+                    spell_rank,
+                    uses_current,
+                    uses_max,
+                    requirements,
+                    target_area,
+                    duration,
+                    description,
+                    sort_order
+                FROM character_spells
+                WHERE character_id = :character_id
+                ORDER BY sort_order ASC, id ASC',
+                $characterId,
+            ),
         );
 
-        return $character;
+        return $this->mapCharacter($row, $weapons, $features, $spells);
     }
 
-    public function findByCampaignAndPlayerName(int $campaignId, string $playerName): ?array
+    public function findByCampaignAndPlayerName(int $campaignId, string $playerName): ?Character
     {
         $normalizedName = trim($playerName);
         if ($normalizedName === '') {
@@ -101,21 +107,7 @@ final class CharacterRepository extends Repository
         }
 
         $statement = $this->connection->prepare(
-            'SELECT
-                id,
-                campaign_id,
-                player_name,
-                name,
-                avatar_path,
-                ancestry,
-                level,
-                novice_path,
-                expert_path,
-                master_path,
-                hp_current,
-                hp_max,
-                defense,
-                speed
+            'SELECT *
             FROM characters
             WHERE campaign_id = :campaign_id
               AND (LOWER(COALESCE(player_name, \'\')) = LOWER(:player_name) OR LOWER(name) = LOWER(:character_name))
@@ -128,9 +120,9 @@ final class CharacterRepository extends Repository
         $statement->bindValue(':priority_name', $normalizedName, PDO::PARAM_STR);
         $statement->execute();
 
-        $character = $statement->fetch();
+        $row = $statement->fetch();
 
-        return $character === false ? null : $character;
+        return $row === false ? null : $this->mapCharacter($row);
     }
 
     public function existsInCampaign(int $campaignId, int $characterId): bool
@@ -159,7 +151,7 @@ final class CharacterRepository extends Repository
         $existing = $this->findByCampaignAndPlayerName($campaignId, $cleanName);
 
         if ($existing !== null) {
-            return (int) $existing['id'];
+            return $existing->id();
         }
 
         return $this->create($campaignId, [
@@ -858,5 +850,136 @@ final class CharacterRepository extends Repository
             'wealth_coins' => '',
             'gear' => '',
         ];
+    }
+
+    /**
+     * @param list<CharacterWeapon> $weapons
+     * @param list<CharacterFeature> $features
+     * @param list<CharacterSpell> $spells
+     */
+    private function mapCharacter(
+        array $row,
+        array $weapons = [],
+        array $features = [],
+        array $spells = [],
+    ): Character {
+        $playerName = isset($row['player_name']) && trim((string) $row['player_name']) !== ''
+            ? (string) $row['player_name']
+            : null;
+        $avatarPath = isset($row['avatar_path']) && trim((string) $row['avatar_path']) !== ''
+            ? (string) $row['avatar_path']
+            : null;
+        $createdAt = isset($row['created_at']) && trim((string) $row['created_at']) !== ''
+            ? new DateTimeImmutable((string) $row['created_at'])
+            : null;
+        $updatedAt = isset($row['updated_at']) && trim((string) $row['updated_at']) !== ''
+            ? new DateTimeImmutable((string) $row['updated_at'])
+            : null;
+
+        return new Character(
+            id: (int) $row['id'],
+            campaignId: (int) $row['campaign_id'],
+            playerName: $playerName,
+            name: (string) $row['name'],
+            avatarPath: $avatarPath,
+            ancestry: (string) ($row['ancestry'] ?? ''),
+            level: (int) ($row['level'] ?? 1),
+            size: (string) ($row['size'] ?? '1'),
+            age: (string) ($row['age'] ?? ''),
+            gender: (string) ($row['gender'] ?? ''),
+            build: (string) ($row['build'] ?? ''),
+            religion: (string) ($row['religion'] ?? ''),
+            languages: (string) ($row['languages'] ?? ''),
+            appearance: (string) ($row['appearance'] ?? ''),
+            personality: (string) ($row['personality'] ?? ''),
+            background: (string) ($row['background'] ?? ''),
+            quirk: (string) ($row['quirk'] ?? ''),
+            professions: (string) ($row['professions'] ?? ''),
+            racialTalents: (string) ($row['racial_talents'] ?? ''),
+            privateNotes: (string) ($row['private_notes'] ?? ''),
+            strength: (int) ($row['strength'] ?? 10),
+            agility: (int) ($row['agility'] ?? 10),
+            intellect: (int) ($row['intellect'] ?? 10),
+            will: (int) ($row['will'] ?? 10),
+            hpCurrent: (int) ($row['hp_current'] ?? 0),
+            hpMax: (int) ($row['hp_max'] ?? 10),
+            healingRate: (int) ($row['healing_rate'] ?? 2),
+            defense: (int) ($row['defense'] ?? 10),
+            speed: (int) ($row['speed'] ?? 10),
+            perception: (int) ($row['perception'] ?? 10),
+            power: (int) ($row['power'] ?? 0),
+            insanity: (int) ($row['insanity'] ?? 0),
+            corruption: (int) ($row['corruption'] ?? 0),
+            novicePath: (string) ($row['novice_path'] ?? ''),
+            noviceTraining: (string) ($row['novice_training'] ?? ''),
+            noviceTalents: (string) ($row['novice_talents'] ?? ''),
+            expertPath: (string) ($row['expert_path'] ?? ''),
+            expertGoal: (string) ($row['expert_goal'] ?? ''),
+            expertStory: (string) ($row['expert_story'] ?? ''),
+            expertTalents: (string) ($row['expert_talents'] ?? ''),
+            masterPath: (string) ($row['master_path'] ?? ''),
+            masterQuest: (string) ($row['master_quest'] ?? ''),
+            masterStory: (string) ($row['master_story'] ?? ''),
+            masterTalents: (string) ($row['master_talents'] ?? ''),
+            armorName: (string) ($row['armor_name'] ?? ''),
+            armorDefense: (string) ($row['armor_defense'] ?? ''),
+            armorProperties: (string) ($row['armor_properties'] ?? ''),
+            shieldName: (string) ($row['shield_name'] ?? ''),
+            shieldProperties: (string) ($row['shield_properties'] ?? ''),
+            wealthTier: (string) ($row['wealth_tier'] ?? ''),
+            wealthCoins: (string) ($row['wealth_coins'] ?? ''),
+            gear: (string) ($row['gear'] ?? ''),
+            createdAt: $createdAt,
+            updatedAt: $updatedAt,
+            weapons: $weapons,
+            features: $features,
+            spells: $spells,
+        );
+    }
+
+    private function mapWeapon(array $row): CharacterWeapon
+    {
+        return new CharacterWeapon(
+            id: (int) $row['id'],
+            characterId: (int) $row['character_id'],
+            name: (string) ($row['name'] ?? ''),
+            grip: (string) ($row['grip'] ?? ''),
+            damage: (string) ($row['damage'] ?? ''),
+            attackBonus: (string) ($row['attack_bonus'] ?? ''),
+            properties: (string) ($row['properties'] ?? ''),
+            sortOrder: (int) ($row['sort_order'] ?? 0),
+        );
+    }
+
+    private function mapFeature(array $row): CharacterFeature
+    {
+        return new CharacterFeature(
+            id: (int) $row['id'],
+            characterId: (int) $row['character_id'],
+            name: (string) ($row['name'] ?? ''),
+            description: (string) ($row['description'] ?? ''),
+            usesCurrent: (int) ($row['uses_current'] ?? 0),
+            usesMax: (int) ($row['uses_max'] ?? 0),
+            sortOrder: (int) ($row['sort_order'] ?? 0),
+        );
+    }
+
+    private function mapSpell(array $row): CharacterSpell
+    {
+        return new CharacterSpell(
+            id: (int) $row['id'],
+            characterId: (int) $row['character_id'],
+            name: (string) ($row['name'] ?? ''),
+            tradition: (string) ($row['tradition'] ?? ''),
+            spellType: (string) ($row['spell_type'] ?? ''),
+            spellRank: (int) ($row['spell_rank'] ?? 0),
+            usesCurrent: (int) ($row['uses_current'] ?? 0),
+            usesMax: (int) ($row['uses_max'] ?? 0),
+            requirements: (string) ($row['requirements'] ?? ''),
+            targetArea: (string) ($row['target_area'] ?? ''),
+            duration: (string) ($row['duration'] ?? ''),
+            description: (string) ($row['description'] ?? ''),
+            sortOrder: (int) ($row['sort_order'] ?? 0),
+        );
     }
 }

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Campaign;
+use App\Model\Character;
+use App\Model\CharacterFeature;
+use App\Model\CharacterSpell;
+use App\Model\CharacterWeapon;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Service\AvatarUploader;
@@ -27,21 +32,26 @@ final class CharacterController extends AppController
             return;
         }
 
+        if (!$this->canManageCampaign($campaign)) {
+            $this->renderForbidden('You do not have permission to view characters in this campaign.');
+            return;
+        }
+
         $this->rememberLastDmCampaignId($id);
 
         $characterRepository = new CharacterRepository();
-        $characters = array_map(
-            fn (array $character): array => array_merge($character, [
-                'subtitle' => $this->formatCharacterSubtitle($character),
-            ]),
-            $characterRepository->findByCampaignId($id),
-        );
+        $characters = $characterRepository->findByCampaignId($id);
+        $characterSubtitles = [];
+        foreach ($characters as $character) {
+            $characterSubtitles[$character->id()] = $this->formatCharacterSubtitle($character);
+        }
 
         $this->render('characters', [
             'pageTitle' => 'Character Scrolls',
             'campaignId' => $id,
             'campaign' => $campaign,
             'characters' => $characters,
+            'characterSubtitles' => $characterSubtitles,
         ]);
     }
 
@@ -49,7 +59,8 @@ final class CharacterController extends AppController
     {
         $this->requireAuthenticated();
 
-        if ($this->getUserRole() === 'guest') {
+        $isGuest = $this->getUserRole() === 'guest';
+        if ($isGuest) {
             $guestCampaignId = $this->getGuestCampaignId();
             if ($campaignId !== $guestCampaignId) {
                 $this->redirect('/campaigns/' . $guestCampaignId);
@@ -72,6 +83,11 @@ final class CharacterController extends AppController
             return;
         }
 
+        if (!$isGuest && !$this->canManageCampaign($campaign)) {
+            $this->renderForbidden('You do not have permission to view this character scroll.');
+            return;
+        }
+
         $this->rememberLastDmCampaignId($campaignId);
 
         $characterRepository = new CharacterRepository();
@@ -86,7 +102,7 @@ final class CharacterController extends AppController
         }
 
         $this->render('character', [
-            'pageTitle' => (string) $character['name'] . ' — Character Scroll',
+            'pageTitle' => $character->name() . ' — Character Scroll',
             'campaignId' => $campaignId,
             'campaign' => $campaign,
             'character' => $character,
@@ -126,6 +142,11 @@ final class CharacterController extends AppController
             return;
         }
 
+        if (!$isGuest && !$this->canManageCampaign($campaign)) {
+            $this->renderForbidden('You do not have permission to edit characters in this campaign.');
+            return;
+        }
+
         $characterRepository = new CharacterRepository();
         $existing = $characterRepository->findFullById($campaignId, $characterId);
 
@@ -146,8 +167,8 @@ final class CharacterController extends AppController
         }
 
         if ($isGuest) {
-            $playerName = isset($existing['player_name']) && trim((string) $existing['player_name']) !== ''
-                ? (string) $existing['player_name']
+            $playerName = $existing->playerName() !== null && trim($existing->playerName()) !== ''
+                ? $existing->playerName()
                 : null;
         } else {
             $rawPlayerName = $this->extractBoundedString($_POST['player_name'] ?? '', 80);
@@ -171,20 +192,20 @@ final class CharacterController extends AppController
             'professions' => $this->extractTrimmedText($_POST['professions'] ?? ''),
             'racial_talents' => $this->extractTrimmedText($_POST['racial_talents'] ?? ''),
             'private_notes' => $this->extractTrimmedText($_POST['private_notes'] ?? ''),
-            'level' => $this->parseBoundedInt($_POST['level'] ?? 1, 'Level', 0, 20, (int) $existing['level'], $errors),
-            'strength' => $this->parseBoundedInt($_POST['strength'] ?? 10, 'Strength', 1, 30, (int) $existing['strength'], $errors),
-            'agility' => $this->parseBoundedInt($_POST['agility'] ?? 10, 'Agility', 1, 30, (int) $existing['agility'], $errors),
-            'intellect' => $this->parseBoundedInt($_POST['intellect'] ?? 10, 'Intellect', 1, 30, (int) $existing['intellect'], $errors),
-            'will' => $this->parseBoundedInt($_POST['will'] ?? 10, 'Will', 1, 30, (int) $existing['will'], $errors),
-            'hp_current' => $this->parseBoundedInt($_POST['hp_current'] ?? 0, 'Current HP', 0, 9999, (int) $existing['hp_current'], $errors),
-            'hp_max' => $this->parseBoundedInt($_POST['hp_max'] ?? 10, 'Max HP', 1, 9999, (int) $existing['hp_max'], $errors),
-            'healing_rate' => $this->parseBoundedInt($_POST['healing_rate'] ?? 0, 'Healing Rate', 0, 999, (int) $existing['healing_rate'], $errors),
-            'defense' => $this->parseBoundedInt($_POST['defense'] ?? 10, 'Defense', 0, 999, (int) $existing['defense'], $errors),
-            'speed' => $this->parseBoundedInt($_POST['speed'] ?? 10, 'Speed', 0, 999, (int) $existing['speed'], $errors),
-            'perception' => $this->parseBoundedInt($_POST['perception'] ?? 10, 'Perception', 0, 999, (int) $existing['perception'], $errors),
-            'power' => $this->parseBoundedInt($_POST['power'] ?? 0, 'Power', 0, 99, (int) $existing['power'], $errors),
-            'insanity' => $this->parseBoundedInt($_POST['insanity'] ?? 0, 'Insanity', 0, 99, (int) $existing['insanity'], $errors),
-            'corruption' => $this->parseBoundedInt($_POST['corruption'] ?? 0, 'Corruption', 0, 99, (int) $existing['corruption'], $errors),
+            'level' => $this->parseBoundedInt($_POST['level'] ?? 1, 'Level', 0, 20, $existing->level(), $errors),
+            'strength' => $this->parseBoundedInt($_POST['strength'] ?? 10, 'Strength', 1, 30, $existing->strength(), $errors),
+            'agility' => $this->parseBoundedInt($_POST['agility'] ?? 10, 'Agility', 1, 30, $existing->agility(), $errors),
+            'intellect' => $this->parseBoundedInt($_POST['intellect'] ?? 10, 'Intellect', 1, 30, $existing->intellect(), $errors),
+            'will' => $this->parseBoundedInt($_POST['will'] ?? 10, 'Will', 1, 30, $existing->will(), $errors),
+            'hp_current' => $this->parseBoundedInt($_POST['hp_current'] ?? 0, 'Current HP', 0, 9999, $existing->hpCurrent(), $errors),
+            'hp_max' => $this->parseBoundedInt($_POST['hp_max'] ?? 10, 'Max HP', 1, 9999, $existing->hpMax(), $errors),
+            'healing_rate' => $this->parseBoundedInt($_POST['healing_rate'] ?? 0, 'Healing Rate', 0, 999, $existing->healingRate(), $errors),
+            'defense' => $this->parseBoundedInt($_POST['defense'] ?? 10, 'Defense', 0, 999, $existing->defense(), $errors),
+            'speed' => $this->parseBoundedInt($_POST['speed'] ?? 10, 'Speed', 0, 999, $existing->speed(), $errors),
+            'perception' => $this->parseBoundedInt($_POST['perception'] ?? 10, 'Perception', 0, 999, $existing->perception(), $errors),
+            'power' => $this->parseBoundedInt($_POST['power'] ?? 0, 'Power', 0, 99, $existing->power(), $errors),
+            'insanity' => $this->parseBoundedInt($_POST['insanity'] ?? 0, 'Insanity', 0, 99, $existing->insanity(), $errors),
+            'corruption' => $this->parseBoundedInt($_POST['corruption'] ?? 0, 'Corruption', 0, 99, $existing->corruption(), $errors),
             'novice_path' => $this->extractBoundedString($_POST['novice_path'] ?? '', 80),
             'novice_training' => $this->extractTrimmedText($_POST['novice_training'] ?? ''),
             'novice_talents' => $this->extractTrimmedText($_POST['novice_talents'] ?? ''),
@@ -225,17 +246,18 @@ final class CharacterController extends AppController
 
         if ($errors !== []) {
             http_response_code(422);
-            $draftCharacter = array_merge($existing, $data, [
-                'id' => $characterId,
-                'campaign_id' => $campaignId,
-                'avatar_path' => $existing['avatar_path'] ?? null,
-                'weapons' => $weapons,
-                'features' => $features,
-                'spells' => $spells,
-            ]);
+            $draftCharacter = $this->buildDraftCharacter(
+                $campaignId,
+                $characterId,
+                $existing,
+                $data,
+                $weapons,
+                $features,
+                $spells,
+            );
 
             $this->render('character', [
-                'pageTitle' => ($name !== '' ? $name : (string) $existing['name']) . ' — Character Scroll',
+                'pageTitle' => ($name !== '' ? $name : $existing->name()) . ' — Character Scroll',
                 'campaignId' => $campaignId,
                 'campaign' => $campaign,
                 'character' => $draftCharacter,
@@ -249,9 +271,7 @@ final class CharacterController extends AppController
         try {
             $characterRepository->updateFull($campaignId, $characterId, $data, $weapons, $features, $spells);
 
-            $oldAvatarPath = isset($existing['avatar_path']) && is_string($existing['avatar_path'])
-                ? $existing['avatar_path']
-                : null;
+            $oldAvatarPath = $existing->avatarPath();
 
             if ($uploadedAvatarPath !== null) {
                 $characterRepository->updateAvatarPath($campaignId, $characterId, $uploadedAvatarPath);
@@ -282,11 +302,17 @@ final class CharacterController extends AppController
         }
 
         $campaignRepository = new CampaignRepository();
-        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
                 'pageTitle' => 'Campaign Not Found',
             ]);
+            return;
+        }
+
+        if (!$this->canManageCampaign($campaign)) {
+            $this->renderForbidden('You do not have permission to create characters in this campaign.');
             return;
         }
 
@@ -338,7 +364,8 @@ final class CharacterController extends AppController
         }
 
         $campaignRepository = new CampaignRepository();
-        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        if ($campaign === null) {
             if ($isJsonRequest) {
                 $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
                 return;
@@ -348,6 +375,16 @@ final class CharacterController extends AppController
             $this->render('not-found', [
                 'pageTitle' => 'Campaign Not Found',
             ]);
+            return;
+        }
+
+        if (!$this->canManageCampaign($campaign)) {
+            if ($isJsonRequest) {
+                $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+                return;
+            }
+
+            $this->renderForbidden('You do not have permission to delete characters in this campaign.');
             return;
         }
 
@@ -394,8 +431,14 @@ final class CharacterController extends AppController
         }
 
         $campaignRepository = new CampaignRepository();
-        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        if ($campaign === null) {
             $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            return;
+        }
+
+        if (!$isGuest && !$this->canManageCampaign($campaign)) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
             return;
         }
 
@@ -423,7 +466,8 @@ final class CharacterController extends AppController
             return;
         }
 
-        if ($this->getUserRole() === 'guest') {
+        $isGuest = $this->getUserRole() === 'guest';
+        if ($isGuest) {
             $guestCampaignId = $this->getGuestCampaignId();
             $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);
 
@@ -434,8 +478,14 @@ final class CharacterController extends AppController
         }
 
         $campaignRepository = new CampaignRepository();
-        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        if ($campaign === null) {
             $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            return;
+        }
+
+        if (!$isGuest && !$this->canManageCampaign($campaign)) {
+            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
             return;
         }
 
@@ -455,13 +505,13 @@ final class CharacterController extends AppController
         }
 
         $errors = [];
-        $hpMax = $this->parseBoundedInt($payload['hp_max'] ?? $existing['hp_max'], 'Max HP', 1, 9999, (int) $existing['hp_max'], $errors);
-        $hpCurrent = $this->parseBoundedInt($payload['hp_current'] ?? $existing['hp_current'], 'Current HP', 0, 9999, (int) $existing['hp_current'], $errors);
-        $defense = $this->parseBoundedInt($payload['defense'] ?? $existing['defense'], 'Defense', 0, 999, (int) $existing['defense'], $errors);
-        $speed = $this->parseBoundedInt($payload['speed'] ?? $existing['speed'], 'Speed', 0, 999, (int) $existing['speed'], $errors);
-        $healingRate = $this->parseBoundedInt($payload['healing_rate'] ?? $existing['healing_rate'], 'Healing Rate', 0, 999, (int) $existing['healing_rate'], $errors);
-        $insanity = $this->parseBoundedInt($payload['insanity'] ?? $existing['insanity'], 'Insanity', 0, 99, (int) $existing['insanity'], $errors);
-        $corruption = $this->parseBoundedInt($payload['corruption'] ?? $existing['corruption'], 'Corruption', 0, 99, (int) $existing['corruption'], $errors);
+        $hpMax = $this->parseBoundedInt($payload['hp_max'] ?? $existing->hpMax(), 'Max HP', 1, 9999, $existing->hpMax(), $errors);
+        $hpCurrent = $this->parseBoundedInt($payload['hp_current'] ?? $existing->hpCurrent(), 'Current HP', 0, 9999, $existing->hpCurrent(), $errors);
+        $defense = $this->parseBoundedInt($payload['defense'] ?? $existing->defense(), 'Defense', 0, 999, $existing->defense(), $errors);
+        $speed = $this->parseBoundedInt($payload['speed'] ?? $existing->speed(), 'Speed', 0, 999, $existing->speed(), $errors);
+        $healingRate = $this->parseBoundedInt($payload['healing_rate'] ?? $existing->healingRate(), 'Healing Rate', 0, 999, $existing->healingRate(), $errors);
+        $insanity = $this->parseBoundedInt($payload['insanity'] ?? $existing->insanity(), 'Insanity', 0, 99, $existing->insanity(), $errors);
+        $corruption = $this->parseBoundedInt($payload['corruption'] ?? $existing->corruption(), 'Corruption', 0, 99, $existing->corruption(), $errors);
 
         if ($errors !== []) {
             $this->jsonResponse([
@@ -508,63 +558,184 @@ final class CharacterController extends AppController
         return str_contains($accept, 'application/json') || $requestedWith === 'xmlhttprequest';
     }
 
-    private function formatCharacterSubtitle(array $character): string
+    private function canManageCampaign(Campaign $campaign): bool
     {
-        $primaryPath = trim((string) (
-            $character['master_path']
-            ?: ($character['expert_path'] ?: ($character['novice_path'] ?? ''))
-        ));
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $userId = $this->getCurrentUserId();
+
+        return $userId !== null && $campaign->isOwnedBy($userId);
+    }
+
+    private function buildDraftCharacter(
+        int $campaignId,
+        int $characterId,
+        Character $existing,
+        array $data,
+        array $weaponsData,
+        array $featuresData,
+        array $spellsData,
+    ): Character {
+        $weapons = [];
+        foreach ($weaponsData as $index => $weapon) {
+            $weapons[] = new CharacterWeapon(
+                id: 0,
+                characterId: $characterId,
+                name: (string) ($weapon['name'] ?? ''),
+                grip: (string) ($weapon['grip'] ?? ''),
+                damage: (string) ($weapon['damage'] ?? ''),
+                attackBonus: (string) ($weapon['attack_bonus'] ?? ''),
+                properties: (string) ($weapon['properties'] ?? ''),
+                sortOrder: $index + 1,
+            );
+        }
+
+        $features = [];
+        foreach ($featuresData as $index => $feature) {
+            $features[] = new CharacterFeature(
+                id: 0,
+                characterId: $characterId,
+                name: (string) ($feature['name'] ?? ''),
+                description: (string) ($feature['description'] ?? ''),
+                usesCurrent: (int) ($feature['uses_current'] ?? 0),
+                usesMax: (int) ($feature['uses_max'] ?? 0),
+                sortOrder: $index + 1,
+            );
+        }
+
+        $spells = [];
+        foreach ($spellsData as $index => $spell) {
+            $spells[] = new CharacterSpell(
+                id: 0,
+                characterId: $characterId,
+                name: (string) ($spell['name'] ?? ''),
+                tradition: (string) ($spell['tradition'] ?? ''),
+                spellType: (string) ($spell['spell_type'] ?? ''),
+                spellRank: (int) ($spell['spell_rank'] ?? 0),
+                usesCurrent: (int) ($spell['uses_current'] ?? 0),
+                usesMax: (int) ($spell['uses_max'] ?? 0),
+                requirements: (string) ($spell['requirements'] ?? ''),
+                targetArea: (string) ($spell['target_area'] ?? ''),
+                duration: (string) ($spell['duration'] ?? ''),
+                description: (string) ($spell['description'] ?? ''),
+                sortOrder: $index + 1,
+            );
+        }
+
+        return new Character(
+            id: $characterId,
+            campaignId: $campaignId,
+            playerName: $data['player_name'] !== null ? (string) $data['player_name'] : null,
+            name: (string) $data['name'],
+            avatarPath: $existing->avatarPath(),
+            ancestry: (string) $data['ancestry'],
+            level: (int) $data['level'],
+            size: (string) $data['size'],
+            age: (string) $data['age'],
+            gender: (string) $data['gender'],
+            build: (string) $data['build'],
+            religion: (string) $data['religion'],
+            languages: (string) $data['languages'],
+            appearance: (string) $data['appearance'],
+            personality: (string) $data['personality'],
+            background: (string) $data['background'],
+            quirk: (string) $data['quirk'],
+            professions: (string) $data['professions'],
+            racialTalents: (string) $data['racial_talents'],
+            privateNotes: (string) $data['private_notes'],
+            strength: (int) $data['strength'],
+            agility: (int) $data['agility'],
+            intellect: (int) $data['intellect'],
+            will: (int) $data['will'],
+            hpCurrent: (int) $data['hp_current'],
+            hpMax: (int) $data['hp_max'],
+            healingRate: (int) $data['healing_rate'],
+            defense: (int) $data['defense'],
+            speed: (int) $data['speed'],
+            perception: (int) $data['perception'],
+            power: (int) $data['power'],
+            insanity: (int) $data['insanity'],
+            corruption: (int) $data['corruption'],
+            novicePath: (string) $data['novice_path'],
+            noviceTraining: (string) $data['novice_training'],
+            noviceTalents: (string) $data['novice_talents'],
+            expertPath: (string) $data['expert_path'],
+            expertGoal: (string) $data['expert_goal'],
+            expertStory: (string) $data['expert_story'],
+            expertTalents: (string) $data['expert_talents'],
+            masterPath: (string) $data['master_path'],
+            masterQuest: (string) $data['master_quest'],
+            masterStory: (string) $data['master_story'],
+            masterTalents: (string) $data['master_talents'],
+            armorName: (string) $data['armor_name'],
+            armorDefense: (string) $data['armor_defense'],
+            armorProperties: (string) $data['armor_properties'],
+            shieldName: (string) $data['shield_name'],
+            shieldProperties: (string) $data['shield_properties'],
+            wealthTier: (string) $data['wealth_tier'],
+            wealthCoins: (string) $data['wealth_coins'],
+            gear: (string) $data['gear'],
+            createdAt: $existing->createdAt(),
+            updatedAt: $existing->updatedAt(),
+            weapons: $weapons,
+            features: $features,
+            spells: $spells,
+        );
+    }
+
+    private function formatCharacterSubtitle(Character $character): string
+    {
+        $primaryPath = $character->primaryPath();
 
         $parts = [];
-        $ancestry = trim((string) ($character['ancestry'] ?? ''));
+        $ancestry = trim($character->ancestry());
         if ($ancestry !== '') {
             $parts[] = $ancestry;
         }
         if ($primaryPath !== '') {
             $parts[] = $primaryPath;
         }
-        $parts[] = 'Lvl ' . (int) ($character['level'] ?? 1);
+        $parts[] = 'Lvl ' . $character->level();
 
         return implode(' · ', $parts);
     }
 
-    private function buildQuickPayload(array $character, int $campaignId, bool $canEdit): array
+    private function buildQuickPayload(Character $character, int $campaignId, bool $canEdit): array
     {
-        $primaryPath = trim((string) (
-            $character['master_path']
-            ?: ($character['expert_path'] ?: ($character['novice_path'] ?? ''))
-        ));
+        $primaryPath = $character->primaryPath();
 
-        $rawWeapons = is_array($character['weapons'] ?? null) ? $character['weapons'] : [];
+        $rawWeapons = $character->weapons();
         $visibleWeapons = [];
         foreach ($rawWeapons as $weapon) {
-            $weaponName = trim((string) ($weapon['name'] ?? ''));
+            $weaponName = trim($weapon->name());
             if ($weaponName !== '') {
                 $visibleWeapons[] = $weaponName;
             }
         }
 
+        $rawAvatarPath = trim((string) ($character->avatarPath() ?? ''));
+
         $payload = [
-            'id' => (int) $character['id'],
+            'id' => $character->id(),
             'campaign_id' => $campaignId,
             'can_edit' => $canEdit,
-            'name' => (string) ($character['name'] ?? 'Unnamed Adventurer'),
-            'avatar_path' => isset($character['avatar_path']) && trim((string) $character['avatar_path']) !== ''
-                ? (string) $character['avatar_path']
-                : null,
-            'ancestry' => (string) ($character['ancestry'] ?? ''),
-            'level' => (int) ($character['level'] ?? 1),
+            'name' => $character->name() !== '' ? $character->name() : 'Unnamed Adventurer',
+            'avatar_path' => $rawAvatarPath !== '' ? $rawAvatarPath : null,
+            'ancestry' => $character->ancestry(),
+            'level' => $character->level(),
             'primary_path' => $primaryPath,
             'subtitle' => $this->formatCharacterSubtitle($character),
-            'size' => (string) ($character['size'] ?? '1'),
-            'hp_current' => (int) ($character['hp_current'] ?? 0),
-            'hp_max' => max(1, (int) ($character['hp_max'] ?? 1)),
-            'defense' => (int) ($character['defense'] ?? 10),
-            'speed' => (int) ($character['speed'] ?? 10),
-            'appearance' => (string) ($character['appearance'] ?? ''),
-            'languages' => (string) ($character['languages'] ?? ''),
-            'armor_name' => (string) ($character['armor_name'] ?? ''),
-            'shield_name' => (string) ($character['shield_name'] ?? ''),
+            'size' => $character->size(),
+            'hp_current' => $character->hpCurrent(),
+            'hp_max' => max(1, $character->hpMax()),
+            'defense' => $character->defense(),
+            'speed' => $character->speed(),
+            'appearance' => $character->appearance(),
+            'languages' => $character->languages(),
+            'armor_name' => $character->armorName(),
+            'shield_name' => $character->shieldName(),
             'visible_weapons' => $visibleWeapons,
         ];
 
@@ -573,16 +744,16 @@ final class CharacterController extends AppController
         }
 
         $attributeDefs = [
-            ['key' => 'strength', 'label' => 'Strength', 'short' => 'STR'],
-            ['key' => 'agility', 'label' => 'Agility', 'short' => 'AGI'],
-            ['key' => 'intellect', 'label' => 'Intellect', 'short' => 'INT'],
-            ['key' => 'will', 'label' => 'Will', 'short' => 'WIL'],
+            ['label' => 'Strength', 'short' => 'STR', 'score' => $character->strength(), 'key' => 'strength'],
+            ['label' => 'Agility', 'short' => 'AGI', 'score' => $character->agility(), 'key' => 'agility'],
+            ['label' => 'Intellect', 'short' => 'INT', 'score' => $character->intellect(), 'key' => 'intellect'],
+            ['label' => 'Will', 'short' => 'WIL', 'score' => $character->will(), 'key' => 'will'],
         ];
 
         $attributes = [];
         foreach ($attributeDefs as $attr) {
-            $score = (int) ($character[$attr['key']] ?? 10);
-            $mod = $score - 10;
+            $score = $attr['score'];
+            $mod = $character->attributeModifierValue($score);
             $attributes[] = [
                 'key' => $attr['key'],
                 'label' => $attr['label'],
@@ -595,55 +766,53 @@ final class CharacterController extends AppController
         $weapons = [];
         foreach ($rawWeapons as $weapon) {
             $weapons[] = [
-                'id' => (int) ($weapon['id'] ?? 0),
-                'name' => (string) ($weapon['name'] ?? ''),
-                'grip' => (string) ($weapon['grip'] ?? ''),
-                'damage' => (string) ($weapon['damage'] ?? ''),
-                'attack_bonus' => (string) ($weapon['attack_bonus'] ?? ''),
-                'properties' => (string) ($weapon['properties'] ?? ''),
+                'id' => $weapon->id(),
+                'name' => $weapon->name(),
+                'grip' => $weapon->grip(),
+                'damage' => $weapon->damage(),
+                'attack_bonus' => $weapon->attackBonus(),
+                'properties' => $weapon->properties(),
             ];
         }
 
-        $rawFeatures = is_array($character['features'] ?? null) ? $character['features'] : [];
         $features = [];
-        foreach ($rawFeatures as $feature) {
-            if ((int) ($feature['uses_max'] ?? 0) <= 0) {
+        foreach ($character->features() as $feature) {
+            if ($feature->usesMax() <= 0) {
                 continue;
             }
 
             $features[] = [
-                'id' => (int) ($feature['id'] ?? 0),
-                'name' => (string) ($feature['name'] ?? ''),
-                'description' => (string) ($feature['description'] ?? ''),
-                'uses_current' => (int) ($feature['uses_current'] ?? 0),
-                'uses_max' => (int) ($feature['uses_max'] ?? 0),
+                'id' => $feature->id(),
+                'name' => $feature->name(),
+                'description' => $feature->description(),
+                'uses_current' => $feature->usesCurrent(),
+                'uses_max' => $feature->usesMax(),
             ];
         }
 
-        $rawSpells = is_array($character['spells'] ?? null) ? $character['spells'] : [];
         $spells = [];
-        foreach ($rawSpells as $spell) {
+        foreach ($character->spells() as $spell) {
             $spells[] = [
-                'id' => (int) ($spell['id'] ?? 0),
-                'name' => (string) ($spell['name'] ?? ''),
-                'tradition' => (string) ($spell['tradition'] ?? ''),
-                'spell_type' => (string) ($spell['spell_type'] ?? ''),
-                'spell_rank' => (int) ($spell['spell_rank'] ?? 0),
-                'uses_current' => (int) ($spell['uses_current'] ?? 0),
-                'uses_max' => (int) ($spell['uses_max'] ?? 0),
-                'target_area' => (string) ($spell['target_area'] ?? ''),
-                'duration' => (string) ($spell['duration'] ?? ''),
-                'description' => (string) ($spell['description'] ?? ''),
+                'id' => $spell->id(),
+                'name' => $spell->name(),
+                'tradition' => $spell->tradition(),
+                'spell_type' => $spell->spellType(),
+                'spell_rank' => $spell->spellRank(),
+                'uses_current' => $spell->usesCurrent(),
+                'uses_max' => $spell->usesMax(),
+                'target_area' => $spell->targetArea(),
+                'duration' => $spell->duration(),
+                'description' => $spell->description(),
             ];
         }
 
         return array_merge($payload, [
-            'full_scroll_url' => '/campaigns/' . $campaignId . '/characters/' . (int) $character['id'],
-            'healing_rate' => (int) ($character['healing_rate'] ?? 0),
-            'perception' => (int) ($character['perception'] ?? 10),
-            'power' => (int) ($character['power'] ?? 0),
-            'insanity' => (int) ($character['insanity'] ?? 0),
-            'corruption' => (int) ($character['corruption'] ?? 0),
+            'full_scroll_url' => '/campaigns/' . $campaignId . '/characters/' . $character->id(),
+            'healing_rate' => $character->healingRate(),
+            'perception' => $character->perception(),
+            'power' => $character->power(),
+            'insanity' => $character->insanity(),
+            'corruption' => $character->corruption(),
             'attributes' => $attributes,
             'weapons' => $weapons,
             'features' => $features,

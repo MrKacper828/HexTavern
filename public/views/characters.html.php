@@ -1,9 +1,10 @@
 <?php
 $stylesheets = ['/css/characters.css'];
 
-$safeCampaignId = htmlspecialchars((string) ($campaign['id'] ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
-$safeCampaignName = htmlspecialchars((string) ($campaign['name'] ?? 'Unknown Campaign'), ENT_QUOTES, 'UTF-8');
+$safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
+$safeCampaignName = htmlspecialchars($campaign->name() !== '' ? $campaign->name() : 'Unknown Campaign', ENT_QUOTES, 'UTF-8');
 $characters = is_array($characters ?? null) ? $characters : [];
+$characterSubtitles = is_array($characterSubtitles ?? null) ? $characterSubtitles : [];
 
 ob_start();
 ?>
@@ -53,11 +54,12 @@ $navbarContent = ob_get_clean();
             <ul class="characters-list"<?= $characters === [] ? ' hidden' : '' ?>>
                 <?php foreach ($characters as $character): ?>
                     <?php
-                    $characterId = htmlspecialchars((string) ($character['id'] ?? ''), ENT_QUOTES, 'UTF-8');
-                    $characterName = htmlspecialchars((string) ($character['name'] ?? 'Unnamed Character'), ENT_QUOTES, 'UTF-8');
-                    $rawSubtitle = trim((string) ($character['subtitle'] ?? ''));
+                    $numericCharacterId = $character->id();
+                    $characterId = htmlspecialchars((string) $numericCharacterId, ENT_QUOTES, 'UTF-8');
+                    $characterName = htmlspecialchars($character->name() !== '' ? $character->name() : 'Unnamed Character', ENT_QUOTES, 'UTF-8');
+                    $rawSubtitle = trim((string) ($characterSubtitles[$numericCharacterId] ?? ''));
                     $characterSubtitle = htmlspecialchars($rawSubtitle, ENT_QUOTES, 'UTF-8');
-                    $rawAvatarPath = trim((string) ($character['avatar_path'] ?? ''));
+                    $rawAvatarPath = trim((string) ($character->avatarPath() ?? ''));
                     $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
                     ?>
                     <li class="character-card">

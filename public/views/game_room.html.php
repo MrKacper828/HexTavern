@@ -2,10 +2,10 @@
 $stylesheets = ['/css/game_room.css'];
 
 $isGuest = ($userRole ?? null) === 'guest';
-$safeCampaignId = htmlspecialchars((string) ($campaign['id'] ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
-$safeCampaignName = htmlspecialchars((string) ($campaign['name'] ?? 'Campaign Table'), ENT_QUOTES, 'UTF-8');
-$safeRoomCode = htmlspecialchars((string) ($campaign['room_code'] ?? ''), ENT_QUOTES, 'UTF-8');
-$rawDmName = trim((string) ($campaign['dm_username'] ?? $campaign['dm_email'] ?? 'Dungeon Master'));
+$safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
+$safeCampaignName = htmlspecialchars($campaign->name() !== '' ? $campaign->name() : 'Campaign Table', ENT_QUOTES, 'UTF-8');
+$safeRoomCode = htmlspecialchars($campaign->roomCode(), ENT_QUOTES, 'UTF-8');
+$rawDmName = $campaign->dmDisplayName();
 $safeDmName = htmlspecialchars($rawDmName !== '' ? $rawDmName : 'Dungeon Master', ENT_QUOTES, 'UTF-8');
 $rawRollerName = $isGuest
     ? (string) ($userName ?? 'Adventurer')
@@ -132,17 +132,17 @@ $navbarContent = ob_get_clean();
                         <ul class="players-list">
                             <?php foreach ($players as $player): ?>
                                 <?php
-                                $numericPlayerId = (int) ($player['id'] ?? 0);
+                                $numericPlayerId = $player->id();
                                 $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericPlayerId === $guestCharacterId;
                                 $canQuickEdit = !$isGuest || $isOwnCharacter;
                                 $playerId = htmlspecialchars((string) $numericPlayerId, ENT_QUOTES, 'UTF-8');
-                                $playerName = htmlspecialchars((string) ($player['name'] ?? 'Unnamed Adventurer'), ENT_QUOTES, 'UTF-8');
-                                $playerSubtitle = htmlspecialchars((string) ($player['subtitle'] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
-                                $rawAvatarPath = trim((string) ($player['avatar_path'] ?? ''));
+                                $playerName = htmlspecialchars($player->name() !== '' ? $player->name() : 'Unnamed Adventurer', ENT_QUOTES, 'UTF-8');
+                                $playerSubtitle = htmlspecialchars((string) ($playerSubtitles[$numericPlayerId] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $rawAvatarPath = trim((string) ($player->avatarPath() ?? ''));
                                 $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
-                                $playerDefense = (int) ($player['defense'] ?? 10);
-                                $hpCurrent = (int) ($player['hp_current'] ?? 0);
-                                $hpMax = max(1, (int) ($player['hp_max'] ?? 1));
+                                $playerDefense = $player->defense();
+                                $hpCurrent = $player->hpCurrent();
+                                $hpMax = max(1, $player->hpMax());
                                 ?>
                                 <li class="player-item">
                                     <button

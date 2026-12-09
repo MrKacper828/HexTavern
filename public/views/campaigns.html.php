@@ -54,20 +54,30 @@ $navbarContent = ob_get_clean();
                 <ul class="campaigns-list">
                     <?php foreach ($campaigns as $campaign): ?>
                         <?php
-                        $campaignId = htmlspecialchars((string) $campaign['id'], ENT_QUOTES, 'UTF-8');
-                        $campaignName = htmlspecialchars((string) $campaign['name'], ENT_QUOTES, 'UTF-8');
-                        $roomCode = htmlspecialchars((string) $campaign['room_code'], ENT_QUOTES, 'UTF-8');
-                        $lastPlayedLabel = htmlspecialchars((string) ($campaign['last_played_label'] ?? 'Not played yet'), ENT_QUOTES, 'UTF-8');
+                        $campaignId = htmlspecialchars((string) $campaign->id(), ENT_QUOTES, 'UTF-8');
+                        $campaignName = htmlspecialchars($campaign->name(), ENT_QUOTES, 'UTF-8');
+                        $roomCode = htmlspecialchars($campaign->roomCode(), ENT_QUOTES, 'UTF-8');
+                        $lastPlayedLabel = htmlspecialchars((string) ($lastPlayedLabels[$campaign->id()] ?? 'Not played yet'), ENT_QUOTES, 'UTF-8');
+                        $dmDisplayName = $campaign->dmDisplayName();
+                        $safeDmOwner = htmlspecialchars($dmDisplayName !== '' ? $dmDisplayName : 'Unknown DM', ENT_QUOTES, 'UTF-8');
                         ?>
                         <li class="campaign-card">
                             <div class="campaign-info">
                                 <h3 class="campaign-name">
                                     <a href="/campaigns/<?= $campaignId ?>"><?= $campaignName ?></a>
                                 </h3>
-                                <p class="campaign-meta">
-                                    <i class="fa-regular fa-calendar" aria-hidden="true"></i>
-                                    <span>Last Played: <?= $lastPlayedLabel ?></span>
-                                </p>
+                                <div class="campaign-meta-row">
+                                    <p class="campaign-meta">
+                                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                                        <span>Last Played: <?= $lastPlayedLabel ?></span>
+                                    </p>
+                                    <?php if ($isAdmin ?? false): ?>
+                                        <span class="campaign-owner-badge">
+                                            <i class="fa-solid fa-crown" aria-hidden="true"></i>
+                                            <span>DM: <?= $safeDmOwner ?></span>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
                             </div>
 
                             <div class="campaign-actions">
