@@ -54,6 +54,8 @@ $navbarContent = ob_get_clean();
                         name="username"
                         placeholder="DungeonMaster42"
                         value="<?= htmlspecialchars((string) ($old['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        minlength="3"
+                        maxlength="50"
                         required
                     >
                 </div>
@@ -69,6 +71,7 @@ $navbarContent = ob_get_clean();
                         name="email"
                         placeholder="your.email@gmail.com"
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        maxlength="255"
                         required
                     >
                 </div>
@@ -89,6 +92,7 @@ $navbarContent = ob_get_clean();
                         id="password"
                         name="password"
                         placeholder="SecretPassword123"
+                        minlength="8"
                         required
                     >
                     <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password">
@@ -108,6 +112,7 @@ $navbarContent = ob_get_clean();
                         id="password-confirm"
                         name="password_confirm"
                         placeholder="Repeat your password"
+                        minlength="8"
                         required
                     >
                     <button type="button" id="toggle-password-confirm" class="input-action-btn" aria-label="Show or hide password">

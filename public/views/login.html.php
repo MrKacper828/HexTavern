@@ -37,6 +37,12 @@ $navbarContent = ob_get_clean();
             Enter the world of imagination.
         </p>
 
+        <?php if (!empty($flashMessage)): ?>
+            <div class="form-flash" role="status">
+                <p class="form-flash-item"><?= htmlspecialchars((string) $flashMessage, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($errors)): ?>
             <div class="form-errors" role="alert">
                 <?php foreach ($errors as $error): ?>

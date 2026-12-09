@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\UserRepository;
+use PDOException;
 
 final class SecurityController extends AppController
 {
@@ -13,6 +15,7 @@ final class SecurityController extends AppController
 
         $this->render('login', [
             'pageTitle' => 'Logowanie do konta',
+            'flashMessage' => $this->pullFlash('auth_success'),
         ]);
     }
 
@@ -24,23 +27,19 @@ final class SecurityController extends AppController
 
         $this->redirectIfAuthenticated();
 
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
-        $errors = [];
 
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address.';
-        }
+        $user = ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false)
+            ? (new UserRepository())->findByEmail($email)
+            : null;
 
-        if (trim($password) === '') {
-            $errors[] = 'Please enter your password.';
-        }
-
-        if ($errors !== []) {
+        if ($user === null || $password === '' || !password_verify($password, $user->passwordHash())) {
             $this->render('login', [
                 'pageTitle' => 'Logowanie do konta',
-                'errors' => $errors,
+                'errors' => ['Invalid email or password.'],
                 'old' => ['email' => $email],
+                'flashMessage' => null,
             ]);
             return;
         }
@@ -48,11 +47,12 @@ final class SecurityController extends AppController
         $this->ensureSession();
         session_regenerate_id(true);
 
-        $displayName = strstr($email, '@', true);
         $_SESSION['user'] = [
-            'name' => ($displayName !== false && $displayName !== '') ? $displayName : $email,
-            'email' => $email,
-            'role' => 'dm',
+            'id' => $user->id(),
+            'name' => $user->username(),
+            'email' => $user->email(),
+            'role' => $user->role(),
+            'logged_in_at' => time(),
         ];
 
         $this->redirect('/campaigns');
@@ -104,25 +104,38 @@ final class SecurityController extends AppController
         $this->redirectIfAuthenticated();
 
         $username = trim((string) ($_POST['username'] ?? ''));
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
         $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
         $errors = [];
 
-        if ($username === '') {
-            $errors[] = 'Please enter a username.';
+        $usernameLength = mb_strlen($username);
+        if ($usernameLength < 3 || $usernameLength > 50) {
+            $errors[] = 'Username must be between 3 and 50 characters.';
         }
 
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address.';
+        if ($email === '' || mb_strlen($email) > 255 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $errors[] = 'Please enter a valid email address (max 255 characters).';
         }
 
-        if (trim($password) === '') {
-            $errors[] = 'Please enter a password.';
+        if (mb_strlen($password) < 8) {
+            $errors[] = 'Password must be at least 8 characters long.';
         }
 
         if ($password !== $passwordConfirm) {
             $errors[] = 'Passwords do not match.';
+        }
+
+        $userRepository = new UserRepository();
+
+        if ($errors === []) {
+            if ($userRepository->findByUsername($username) !== null) {
+                $errors[] = 'This username is already taken.';
+            }
+
+            if ($userRepository->findByEmail($email) !== null) {
+                $errors[] = 'An account with this email already exists.';
+            }
         }
 
         if ($errors !== []) {
@@ -137,6 +150,27 @@ final class SecurityController extends AppController
             return;
         }
 
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+        try {
+            $userRepository->create($username, $email, $passwordHash, 'dm');
+        } catch (PDOException $exception) {
+            if ((string) $exception->getCode() === '23505') {
+                $this->render('register', [
+                    'pageTitle' => 'Rejestracja konta',
+                    'errors' => ['An account with this username or email already exists.'],
+                    'old' => [
+                        'username' => $username,
+                        'email' => $email,
+                    ],
+                ]);
+                return;
+            }
+
+            throw $exception;
+        }
+
+        $this->setFlash('auth_success', 'Account created. You can now sign in.');
         $this->redirect('/login');
     }
 
