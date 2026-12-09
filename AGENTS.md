@@ -9,20 +9,21 @@ HexTavern — aplikacja webowa w czystym PHP 8.3 do obsługi sesji gier TTRPG on
 Aktualnie aplikacja obsługuje:
 
 - stronę główną pod `GET /` (`DefaultController::index`),
-- logowanie Mistrza Gry pod `GET` / `POST /login` (`SecurityController::login`, `loginPost`),
-- wylogowanie DM-a lub opuszczenie sesji gościa pod `POST /logout` (`SecurityController::logoutPost`),
-- rejestrację konta DM-a pod `GET` / `POST /register` (`SecurityController::register`, `registerPost`),
+- logowanie DM-a / Admina oparte na PostgreSQL (`UserRepository`, `password_verify()`) pod `GET` / `POST /login` (`SecurityController::login`, `loginPost`),
+- wylogowanie DM-a / Admina lub opuszczenie sesji gościa pod `POST /logout` (`SecurityController::logoutPost`),
+- rejestrację konta DM-a w PostgreSQL (`password_hash()`) pod `GET` / `POST /register` (`SecurityController::register`, `registerPost`),
 - odzyskiwanie hasła pod `GET` / `POST /forgot-password` (`SecurityController::forgotPassword`, `forgotPasswordPost`),
 - ustawienie nowego hasła pod `GET` / `POST /reset-password` (`SecurityController::resetPassword`, `resetPasswordPost`),
-- listę kampanii DM-a pod `GET /campaigns` (`CampaignController::index`),
-- dołączanie gracza do kampanii przez kod pod `GET` / `POST /campaigns/join` (`CampaignController::join`, `joinPost`),
+- listę kampanii DM-a (lub wszystkich kampanii dla `admin`) pod `GET /campaigns` (`CampaignController::index`),
+- formularz tworzenia nowej kampanii z generowaniem unikalnego kodu `HEX-XXXXXX` pod `GET` / `POST /campaigns/create` (`CampaignController::create`, `store`),
+- prawdziwe dołączanie gracza do kampanii przez kod pokoju z bazy pod `GET` / `POST /campaigns/join` (`CampaignController::join`, `joinPost`),
 - pokój rozgrywki danej kampanii pod `GET /campaigns/{id}` (`CampaignController::show`),
-- podgląd listy kart postaci kampanii (dla DM-a) pod `GET /campaigns/{id}/characters` (`CharacterController::index`) oraz tworzenie nowej karty pod `POST /campaigns/{campaignId}/characters` (`CharacterController::store`),
+- podgląd listy kart postaci kampanii (dla DM-a / Admina) pod `GET /campaigns/{id}/characters` (`CharacterController::index`) oraz tworzenie nowej karty pod `POST /campaigns/{campaignId}/characters` (`CharacterController::store`),
 - przekierowanie gościa do własnej karty postaci pod `GET /campaigns/{campaignId}/my-character` (`CharacterController::myCharacter`),
-- pełna 5-zakładkowa karta postaci (widok, edycja, upload/usuwanie portretu) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}` (`CharacterController::show`, `updatePost`),
-- skrócona pływająca karta postaci nad stołem gry (JSON `Fetch API`: `View Only` dla sojuszników bez prywatnych pól / `Quick Edit` dla właściciela i DM-a) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}/quick` (`CharacterController::quickShow`, `quickUpdate`),
+- pełną 5-zakładkową kartę postaci (widok, edycja, upload/usuwanie portretu) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}` (`CharacterController::show`, `updatePost`),
+- skróconą pływającą kartę postaci nad stołem gry (JSON `Fetch API`: `View Only` dla sojuszników bez prywatnych pól / `Quick Edit` dla właściciela i DM-a) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}/quick` (`CharacterController::quickShow`, `quickUpdate`),
 - trwałe usuwanie karty postaci wraz ze sprzątaniem pliku portretu pod `POST /campaigns/{campaignId}/characters/{characterId}/delete` (`CharacterController::deletePost`),
-- odpowiedź 404 dla nieznanych tras (`DefaultController::notFound`).
+- stronę błędu `403 Access Denied` (`AppController::renderForbidden`, `forbidden.html.php`) oraz odpowiedź `404` dla nieznanych tras (`DefaultController::notFound`).
 
 ## Stack technologiczny
 
@@ -78,22 +79,32 @@ Aktualnie aplikacja obsługuje:
 │       ├── forgot-password.html.php# widok odzyskiwania hasła
 │       ├── reset-password.html.php # widok ustawienia nowego hasła
 │       ├── campaigns.html.php      # lista kampanii
+│       ├── campaign-create.html.php# formularz tworzenia nowej kampanii
 │       ├── game_room.html.php      # stół / pokój rozgrywki + pływające okno skróconej karty postaci
 │       ├── characters.html.php     # lista kart postaci DM-a
 │       ├── character.html.php      # pełna 5-zakładkowa karta postaci (edycja + upload portretu)
 │       ├── join.html.php           # dołączanie gracza do lobby przez kod
+│       ├── forbidden.html.php      # strona błędu 403 (Access Denied / CSRF)
 │       └── not-found.html.php      # strona błędu 404
 ├── src/
 │   ├── controllers/                # kontrolery aplikacji (namespace App\Controller)
-│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), jsonResponse(), flash, sesja i guardy ról)
+│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), jsonResponse(), flash, bezpieczna sesja, CSRF i guardy RBAC)
 │   │   ├── DefaultController.php
 │   │   ├── SecurityController.php
 │   │   ├── CampaignController.php
 │   │   └── CharacterController.php
+│   ├── Model/                      # czyste obiekty domenowe DAO (namespace App\Model)
+│   │   ├── User.php                # model użytkownika (dm / admin)
+│   │   ├── Campaign.php            # model kampanii wraz z własnością DM-a
+│   │   ├── Character.php           # model karty postaci z metodami domenowymi
+│   │   ├── CharacterWeapon.php     # podmodel broni postaci
+│   │   ├── CharacterFeature.php    # podmodel zdolności z licznikami użyć
+│   │   └── CharacterSpell.php      # podmodel zaklęcia postaci
 │   ├── Repository/                 # repozytoria dostępu do bazy (namespace App\Repository)
 │   │   ├── Repository.php          # abstrakcyjna klasa bazowa z wstrzykiwanym PDO
-│   │   ├── CampaignRepository.php  # pobieranie kampanii wraz z danymi DM-a
-│   │   └── CharacterRepository.php # pełny CRUD kart postaci, broni, zdolności i zaklęć w transakcjach
+│   │   ├── UserRepository.php      # wyszukiwanie i tworzenie kont użytkowników (case-insensitive)
+│   │   ├── CampaignRepository.php  # CRUD/zapytania kampanii z mapowaniem na App\Model\Campaign
+│   │   └── CharacterRepository.php # pełny CRUD kart postaci i kolekcji dzieci z mapowaniem na App\Model\Character
 │   ├── Service/                    # serwisy aplikacyjne (namespace App\Service)
 │   │   └── AvatarUploader.php      # walidacja MIME/rozmiaru i bezpieczne zarządzanie plikami portretów
 │   ├── Database.php                # singleton połączenia PDO z PostgreSQL (App\Database)
@@ -148,30 +159,37 @@ Kontrolery znajdują się w `src/controllers/`, używają przestrzeni nazw `App\
 - przygotowanie danych dla widoku,
 - wybranie szablonu przez `$this->render(string $template, array $variables = [])` albo przekierowanie po sukcesie żądania `POST` metodą `$this->redirect(string $path): never` (kod `303 See Other`, wzorzec PRG).
 
-Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` (walidacja i przekierowanie `303`, często z sufiksem `*Post()`). Walidacja formularzy logowania, rejestracji, resetu hasła i dołączania ma na razie charakter tymczasowy, natomiast `CampaignController` i `CharacterController` korzystają z `CampaignRepository` oraz `CharacterRepository` (PostgreSQL) i zwracają `404` (`not-found` lub JSON `404`) dla nieistniejących rekordów. `CharacterController` wykorzystuje także serwis `AvatarUploader` do obsługi portretów oraz udostępnia endpointy JSON (`Fetch API`) do usuwania kart i pływającego podglądu/szybkiej edycji na stole gry. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
+Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` (walidacja i przekierowanie `303`, często z sufiksem `*Post()` lub `store()`). Logowanie, rejestracja, tworzenie kampanii, dołączanie kodem pokoju oraz obsługa kart postaci korzystają z repozytoriów PostgreSQL (`UserRepository`, `CampaignRepository`, `CharacterRepository`) i modeli DAO `src/Model/*`, zwracając `404` (`not-found` lub JSON `404`) dla nieistniejących rekordów oraz `403` przy naruszeniu własności lub CSRF; tymczasowy charakter mają już wyłącznie formularze resetu hasła (`/forgot-password`, `/reset-password`) do czasu podpięcia PHPMailera. `CharacterController` wykorzystuje także serwis `AvatarUploader` do obsługi portretów oraz udostępnia endpointy JSON (`Fetch API`) do usuwania kart i pływającego podglądu/szybkiej edycji na stole gry. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
 
-### Sesje, role i ochrona tras
+### Sesje, CSRF, role i ochrona tras (RBAC)
 
-`AppController` zarządza sesją PHP (`ensureSession()`) i w `$_SESSION['user']` rozróżnia dwie role aktywnej sesji:
+`AppController` zarządza sesją PHP (`ensureSession()` ustawia `session.use_strict_mode=1` oraz ciasteczko sesyjne z `lifetime=0`, `path='/'`, `httponly=true`, `samesite='Lax'` i `secure` wykrywanym z `HTTPS`/`HTTP_X_FORWARDED_PROTO`, a `logoutPost()` kasuje ciasteczko spójnymi opcjami) i w `$_SESSION['user']` rozróżnia trzy role aktywnej sesji:
 
-- `'dm'` — zalogowany Mistrz Gry (`name`, `email`, `role`),
+- `'dm'` — zalogowany Mistrz Gry (`id`, `name`, `email`, `role`, `logged_in_at`),
+- `'admin'` — administrator systemu (`id`, `name`, `email`, `role`, `logged_in_at`) z pełnym podglądem kampanii wszystkich DM-ów,
 - `'guest'` — gracz dołączony kodem pokoju (`name`, `role`, `room_code`, `campaign_id`, `character_id`).
 
-Metoda `AppController::render()` automatycznie przekazuje do wszystkich widoków zmienne globalne `$isLoggedIn`, `$userRole`, `$userName` oraz `$guestCampaignId` (wykorzystywane m.in. w pasku górnym i rozwijanym menu w `layout.html.php`).
+Metoda `AppController::render()` automatycznie przekazuje do wszystkich widoków zmienne globalne `$isLoggedIn`, `$userRole`, `$userName`, `$guestCampaignId`, `$csrfToken` oraz `$isAdmin` (wykorzystywane m.in. w pasku górnym, formularzach i rozwijanym menu w `layout.html.php`).
 
-Ochrona tras, komunikaty flash, odpowiedzi JSON i nawigacja sesyjna opierają się na metodach pomocniczych w `AppController`:
+Ochrona CSRF, autoryzacja tras, komunikaty flash, odpowiedzi JSON i nawigacja sesyjna opierają się na metodach pomocniczych w `AppController`:
 
-- `redirectIfAuthenticated()` — blokuje dostęp do tras auth (`/login`, `/register`, `/forgot-password`, `/reset-password` w `GET` i `POST`) oraz `/campaigns/join` dla użytkowników z aktywną sesją (`dm` → `/campaigns`, `guest` → `/campaigns/{campaign_id}`),
-- `forbidGuest()` — blokuje rolę `'guest'` na panelach DM-a (`/campaigns` oraz `/campaigns/{id}/characters`),
+- `csrfToken()` / `isCsrfTokenValid()` / `verifyCsrfOrFail(bool $asJson = false)` — generują token CSRF w sesji (`bin2hex(random_bytes(32))`), weryfikują go przez `hash_equals()` z `$_POST['csrf_token']` lub nagłówka `HTTP_X_CSRF_TOKEN` (`<meta name="csrf-token">` w `layout.html.php`, ukryte pola `csrf_token` we wszystkich formularzach `POST`, nagłówek `X-CSRF-Token` w `characters.js` i `game_room.js`), a przy błędzie zwracają `403` (JSON lub `renderForbidden()`),
+- `getCurrentUserId()` / `isDmOrAdmin()` / `isAdmin()` — odczytują tożsamość i rolę zalogowanego użytkownika,
+- `requireAuthenticated(bool $asJson = false)` — wymusza aktywną sesję (`401` JSON dla AJAX, `401` dla nieautoryzowanego `POST`, przekierowanie na `/login` dla zwykłego `GET`),
+- `requireDm(bool $asJson = false)` — wymusza rolę `'dm'` lub `'admin'` (gość zostaje przekierowany do swojego pokoju przy `GET`, a przy `POST`/JSON otrzymuje `403`),
+- `redirectIfAuthenticated()` — blokuje dostęp do tras auth (`/login`, `/register`, `/forgot-password`, `/reset-password`) oraz `/campaigns/join` dla użytkowników z aktywną sesją (`dm` / `admin` → `/campaigns`, `guest` → `/campaigns/{campaign_id}`),
 - `getGuestCharacterId()` / `setGuestCharacterId()` / `resolveGuestCharacterId()` — przypisują lub tworzą kartę postaci gościa w PostgreSQL i utrzymują jej ID w sesji,
-- `setFlash()` / `pullFlash()` oraz `jsonResponse()` — obsługują jednorazowe komunikaty flash po zapisie (PRG) oraz ustandaryzowane odpowiedzi JSON dla zapytań `Fetch API`,
-- `rememberLastDmCampaignId()` / `getLastDmCampaignId()` — zapamiętują ostatnio odwiedzoną kampanię DM-a w sesji na potrzeby zakładek `Game / Table` i `Characters / Scrolls`,
-- w `CampaignController::show()` gość może wejść wyłącznie do pokoju o ID zgodnym z `getGuestCampaignId()`,
-- w `CharacterController` DM ma pełny dostęp do wszystkich kart w ramach kampanii, natomiast gość może otwierać i edytować wyłącznie własną kartę (`GET` cudzej karty przekierowuje na stół, `POST` zwraca `403`, a `quickShow()` filtruje prywatne pola towarzyszy po stronie serwera).
+- `setFlash()` / `pullFlash()` oraz `jsonResponse()` — obsługują jednorazowe komunikaty flash (PRG) oraz ustandaryzowane odpowiedzi JSON dla zapytań `Fetch API`,
+- `rememberLastDmCampaignId()` / `getLastDmCampaignId()` — zapamiętują ostatnio odwiedzoną kampanię DM-a/Admina w sesji na potrzeby zakładek `Game / Table` i `Characters / Scrolls`,
+- **Kontrola własności zasobów (RBAC):** `dm` widzi na `/campaigns` tylko własne kampanie (`findAllByDmId`) i otrzymuje `403` (`renderForbidden` lub `403` JSON) przy próbie wejścia/edycji/usunięcia cudzej kampanii lub jej kart postaci; `admin` może przeglądać i zarządzać wszystkimi kampaniami; `guest` może wejść wyłącznie do pokoju `getGuestCampaignId()` i edytować wyłącznie własną kartę postaci (`GET` cudzej karty przekierowuje na stół, `POST` zwraca `403`, a `quickShow()` filtruje prywatne pola towarzyszy po stronie serwera).
 
 ### Model
 
-Gdy funkcja wymaga trwałego przechowywania danych (PostgreSQL), wydziel dedykowane klasy modeli lub repozytoriów w `src/` zamiast dodawać bezpośrednie zapytania SQL do kontrolera. Współdzielone połączenie `PDO` zapewnia singleton `src/Database.php` (`App\Database`), a nowe repozytoria powinny dziedziczyć po `src/Repository/Repository.php` (`App\Repository\Repository`).
+Gdy funkcja wymaga trwałego przechowywania danych (PostgreSQL), wydziel czyste klasy modeli DAO w `src/Model/` oraz repozytoria w `src/Repository/` zamiast dodawać bezpośrednie zapytania SQL do kontrolera. Współdzielone połączenie `PDO` zapewnia singleton `src/Database.php` (`App\Database`, z `ATTR_EMULATE_PREPARES => false`), a wszystkie repozytoria dziedziczą po `src/Repository/Repository.php` (`App\Repository\Repository`).
+
+Obowiązuje ścisły podział odpowiedzialności DAO:
+- **Repository (`src/Repository/*`):** zna wyłącznie SQL/PDO (wyłącznie `prepare()` + typowane `bindValue()`), wykonuje zapytania i mapuje wiersze na obiekty `src/Model/*` (zero HTML, zero `$_POST`/`$_GET`, zero `redirect()`).
+- **Model (`src/Model/*`):** przechowuje wyłącznie dane domenowe i logikę biznesową (bez zaszytych na sztywno etykiet UI — formatowanie tekstów prezentacji pozostaje w kontrolerach/widokach na potrzeby przyszłych tłumaczeń PL/EN).
 
 Dla nowych klas zgodnych z mapowaniem `App\` w Composerze preferuj katalogi i nazwy klas o zgodnej wielkości liter, np.:
 
