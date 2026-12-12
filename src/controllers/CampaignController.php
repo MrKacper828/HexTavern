@@ -266,17 +266,6 @@ final class CampaignController extends AppController
         throw new RuntimeException('Could not generate a unique room code.');
     }
 
-    private function canManageCampaign(Campaign $campaign): bool
-    {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
-        $userId = $this->getCurrentUserId();
-
-        return $userId !== null && $campaign->isOwnedBy($userId);
-    }
-
     /**
      * @param list<Campaign> $campaigns
      */

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Campaign;
 use App\Model\Character;
 use App\Model\CharacterFeature;
 use App\Model\CharacterSpell;
@@ -556,17 +555,6 @@ final class CharacterController extends AppController
         $requestedWith = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
 
         return str_contains($accept, 'application/json') || $requestedWith === 'xmlhttprequest';
-    }
-
-    private function canManageCampaign(Campaign $campaign): bool
-    {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
-        $userId = $this->getCurrentUserId();
-
-        return $userId !== null && $campaign->isOwnedBy($userId);
     }
 
     private function buildDraftCharacter(

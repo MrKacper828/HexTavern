@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Campaign;
 use App\Repository\CharacterRepository;
 
 abstract class AppController
@@ -151,8 +152,32 @@ abstract class AppController
         return in_array($this->getUserRole(), ['dm', 'admin'], true);
     }
 
+    protected function canManageCampaign(Campaign $campaign): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $userId = $this->getCurrentUserId();
+
+        return $userId !== null && $campaign->isOwnedBy($userId);
+    }
+
+    protected function sendNoStoreHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
+
     protected function requireAuthenticated(bool $asJson = false): void
     {
+        $this->sendNoStoreHeaders();
+
         if ($this->getUserRole() !== null) {
             return;
         }
@@ -296,7 +321,12 @@ abstract class AppController
     {
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=UTF-8');
-        echo json_encode($payload, JSON_THROW_ON_ERROR);
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
+    protected function noContent(): void
+    {
+        http_response_code(204);
     }
 
     protected function setFlash(string $key, string $message): void
