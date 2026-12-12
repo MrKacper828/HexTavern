@@ -28,10 +28,13 @@ RUN apk add --no-cache \
     && apk del .build-deps
 
 RUN { \
-      echo 'memory_limit = -1'; \
-      echo 'upload_max_filesize = 512M'; \
-      echo 'post_max_size = 512M'; \
+      echo 'display_errors = Off'; \
+      echo 'log_errors = On'; \
+      echo 'memory_limit = 128M'; \
+      echo 'upload_max_filesize = 5M'; \
+      echo 'post_max_size = 8M'; \
       echo 'max_file_uploads = 20'; \
-    } > /usr/local/etc/php/conf.d/mealplanner.ini
+      echo 'session.gc_maxlifetime = 604800'; \
+    } > /usr/local/etc/php/conf.d/hextavern.ini
 
 COPY . .
