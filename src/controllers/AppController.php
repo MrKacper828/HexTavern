@@ -9,6 +9,22 @@ use App\Repository\CharacterRepository;
 
 abstract class AppController
 {
+    protected ?CharacterRepository $characterRepository = null;
+
+    public function __construct(?CharacterRepository $characterRepository = null)
+    {
+        $this->characterRepository = $characterRepository;
+    }
+
+    protected function getCharacterRepository(): CharacterRepository
+    {
+        if ($this->characterRepository === null) {
+            $this->characterRepository = new CharacterRepository();
+        }
+
+        return $this->characterRepository;
+    }
+
     protected function render(string $template, array $variables = []): void
     {
         $viewsPath = dirname(__DIR__, 2) . '/public/views';
@@ -262,7 +278,7 @@ abstract class AppController
     protected function resolveGuestCharacterId(int $campaignId): int
     {
         $existingId = $this->getGuestCharacterId();
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
 
         if ($existingId !== null && $characterRepository->existsInCampaign($campaignId, $existingId)) {
             return $existingId;

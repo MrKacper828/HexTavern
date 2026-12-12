@@ -14,16 +14,25 @@ use RuntimeException;
 
 final class CampaignController extends AppController
 {
+    private CampaignRepository $campaignRepository;
+
+    public function __construct(
+        ?CampaignRepository $campaignRepository = null,
+        ?CharacterRepository $characterRepository = null,
+    ) {
+        parent::__construct($characterRepository ?? new CharacterRepository());
+        $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
+    }
+
     public function index(): void
     {
         $this->requireDm();
 
-        $campaignRepository = new CampaignRepository();
         if ($this->isAdmin()) {
-            $campaigns = $campaignRepository->findAllWithDm();
+            $campaigns = $this->campaignRepository->findAllWithDm();
         } else {
             $userId = $this->getCurrentUserId();
-            $campaigns = $userId !== null ? $campaignRepository->findAllByDmId($userId) : [];
+            $campaigns = $userId !== null ? $this->campaignRepository->findAllByDmId($userId) : [];
         }
 
         $lastPlayedLabels = [];
@@ -95,15 +104,14 @@ final class CampaignController extends AppController
             return;
         }
 
-        $campaignRepository = new CampaignRepository();
         $newCampaignId = null;
         $roomCode = '';
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $roomCode = $this->generateUniqueRoomCode($campaignRepository);
+            $roomCode = $this->generateUniqueRoomCode();
 
             try {
-                $newCampaignId = $campaignRepository->create($userId, $name, $description, $roomCode);
+                $newCampaignId = $this->campaignRepository->create($userId, $name, $description, $roomCode);
                 break;
             } catch (PDOException $exception) {
                 if ((string) $exception->getCode() === '23505' && $attempt < 4) {
@@ -136,8 +144,7 @@ final class CampaignController extends AppController
             $this->redirect('/campaigns/' . $this->getGuestCampaignId());
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($id);
+        $campaign = $this->campaignRepository->findByIdWithDm($id);
 
         if ($campaign === null) {
             http_response_code(404);
@@ -156,7 +163,7 @@ final class CampaignController extends AppController
 
         $guestCharacterId = $isGuest ? $this->resolveGuestCharacterId($id) : null;
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $players = $characterRepository->findByCampaignId($id);
         $playerSubtitles = [];
         foreach ($players as $player) {
@@ -218,7 +225,7 @@ final class CampaignController extends AppController
             return;
         }
 
-        $campaign = (new CampaignRepository())->findByRoomCode($roomCode);
+        $campaign = $this->campaignRepository->findByRoomCode($roomCode);
         if ($campaign === null) {
             $this->render('join', [
                 'pageTitle' => 'Dołączanie do rozgrywki',
@@ -246,7 +253,7 @@ final class CampaignController extends AppController
         $this->redirect('/campaigns/' . $campaign->id());
     }
 
-    private function generateUniqueRoomCode(CampaignRepository $campaignRepository): string
+    private function generateUniqueRoomCode(): string
     {
         $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         $maxIndex = strlen($alphabet) - 1;
@@ -258,7 +265,7 @@ final class CampaignController extends AppController
             }
 
             $code = 'HEX-' . $suffix;
-            if (!$campaignRepository->roomCodeExists($code)) {
+            if (!$this->campaignRepository->roomCodeExists($code)) {
                 return $code;
             }
         }

@@ -9,6 +9,14 @@ use PDOException;
 
 final class SecurityController extends AppController
 {
+    private UserRepository $userRepository;
+
+    public function __construct(?UserRepository $userRepository = null)
+    {
+        parent::__construct();
+        $this->userRepository = $userRepository ?? new UserRepository();
+    }
+
     public function login(): void
     {
         $this->redirectIfAuthenticated();
@@ -31,7 +39,7 @@ final class SecurityController extends AppController
         $password = (string) ($_POST['password'] ?? '');
 
         $user = ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false)
-            ? (new UserRepository())->findByEmail($email)
+            ? $this->userRepository->findByEmail($email)
             : null;
 
         if ($user === null || $password === '' || !password_verify($password, $user->passwordHash())) {
@@ -126,14 +134,12 @@ final class SecurityController extends AppController
             $errors[] = 'Passwords do not match.';
         }
 
-        $userRepository = new UserRepository();
-
         if ($errors === []) {
-            if ($userRepository->findByUsername($username) !== null) {
+            if ($this->userRepository->findByUsername($username) !== null) {
                 $errors[] = 'This username is already taken.';
             }
 
-            if ($userRepository->findByEmail($email) !== null) {
+            if ($this->userRepository->findByEmail($email) !== null) {
                 $errors[] = 'An account with this email already exists.';
             }
         }
@@ -153,7 +159,7 @@ final class SecurityController extends AppController
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
         try {
-            $userRepository->create($username, $email, $passwordHash, 'dm');
+            $this->userRepository->create($username, $email, $passwordHash, 'dm');
         } catch (PDOException $exception) {
             if ((string) $exception->getCode() === '23505') {
                 $this->render('register', [
