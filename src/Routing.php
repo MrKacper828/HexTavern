@@ -9,6 +9,7 @@ use App\Controller\AppController;
 final class Routing
 {
     private array $routes = [];
+    private array $controllerFactories = [];
 
     public function get(string $path, string $controller, string $action): void
     {
@@ -18,6 +19,21 @@ final class Routing
     public function post(string $path, string $controller, string $action): void
     {
         $this->add('POST', $path, $controller, $action);
+    }
+
+    public function patch(string $path, string $controller, string $action): void
+    {
+        $this->add('PATCH', $path, $controller, $action);
+    }
+
+    public function delete(string $path, string $controller, string $action): void
+    {
+        $this->add('DELETE', $path, $controller, $action);
+    }
+
+    public function registerControllerFactory(string $controllerClass, callable $factory): void
+    {
+        $this->controllerFactories[$controllerClass] = $factory;
     }
 
     private function add(
@@ -59,6 +75,7 @@ final class Routing
 
     public function dispatch(string $method, string $uri): bool
     {
+        $method = strtoupper($method);
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';
 
         foreach ($this->routes as $route) {
@@ -83,7 +100,8 @@ final class Routing
             );
 
             $controllerClass = $route['controller'];
-            $controller = new $controllerClass();
+            $factory = $this->controllerFactories[$controllerClass] ?? null;
+            $controller = $factory !== null ? $factory() : new $controllerClass();
 
             if (!$controller instanceof AppController) {
                 throw new \RuntimeException('Invalid controller');
