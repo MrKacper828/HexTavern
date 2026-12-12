@@ -6,7 +6,12 @@ use App\Controller\DefaultController;
 use App\Controller\CampaignController;
 use App\Controller\SecurityController;
 use App\Controller\CharacterController;
+use App\Database;
+use App\Repository\CampaignRepository;
+use App\Repository\CharacterRepository;
+use App\Repository\UserRepository;
 use App\Routing;
+use App\Service\AvatarUploader;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -73,6 +78,40 @@ set_exception_handler(static function (\Throwable $exception): void {
 });
 
 $routing = new Routing();
+
+$getConnection = static fn (): \PDO => Database::getInstance()->getConnection();
+
+$routing->registerControllerFactory(
+    SecurityController::class,
+    static fn (): SecurityController => new SecurityController(
+        new UserRepository($getConnection()),
+    ),
+);
+
+$routing->registerControllerFactory(
+    CampaignController::class,
+    static function () use ($getConnection): CampaignController {
+        $connection = $getConnection();
+
+        return new CampaignController(
+            new CampaignRepository($connection),
+            new CharacterRepository($connection),
+        );
+    },
+);
+
+$routing->registerControllerFactory(
+    CharacterController::class,
+    static function () use ($getConnection): CharacterController {
+        $connection = $getConnection();
+
+        return new CharacterController(
+            new CampaignRepository($connection),
+            new CharacterRepository($connection),
+            new AvatarUploader(),
+        );
+    },
+);
 
 $routing->get('/', DefaultController::class, 'index');
 
