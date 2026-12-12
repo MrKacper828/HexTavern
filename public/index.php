@@ -10,6 +10,68 @@ use App\Routing;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
+set_exception_handler(static function (\Throwable $exception): void {
+    error_log(sprintf(
+        '[HexTavern] Uncaught %s: %s in %s:%d%s%s',
+        $exception::class,
+        $exception->getMessage(),
+        $exception->getFile(),
+        $exception->getLine(),
+        PHP_EOL,
+        $exception->getTraceAsString(),
+    ));
+
+    $isDebug = in_array(
+        strtolower(trim((string) (getenv('APP_DEBUG') ?: 'false'))),
+        ['1', 'true', 'yes', 'on'],
+        true,
+    );
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+    $requestedWith = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+    $isJsonRequest = str_contains($accept, 'application/json')
+        || str_contains($contentType, 'application/json')
+        || $requestedWith === 'xmlhttprequest';
+
+    if ($isJsonRequest) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(
+            [
+                'ok' => false,
+                'error' => $isDebug ? $exception->getMessage() : 'Internal server error.',
+            ],
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+        return;
+    }
+
+    try {
+        (new DefaultController())->serverError($exception, $isDebug);
+    } catch (\Throwable $renderError) {
+        error_log(sprintf(
+            '[HexTavern] Failed to render 500 view (%s): %s in %s:%d',
+            $renderError::class,
+            $renderError->getMessage(),
+            $renderError->getFile(),
+            $renderError->getLine(),
+        ));
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo '500 Internal Server Error';
+    }
+});
+
 $routing = new Routing();
 
 $routing->get('/', DefaultController::class, 'index');
