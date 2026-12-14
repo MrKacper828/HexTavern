@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/login.css'];
+$scripts = ['/js/auth.js'];
 
 ob_start();
 ?>
@@ -86,7 +87,7 @@ $navbarContent = ob_get_clean();
                         required
                         autocomplete="current-password"
                     >
-                    <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password">
+                    <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password" aria-pressed="false">
                         <i class="fa-regular fa-eye"></i>
                     </button>
                 </div>
@@ -111,19 +112,3 @@ $navbarContent = ob_get_clean();
         </form>
     </section>
 </main>
-
-<script>
-    const togglePasswordBtn = document.getElementById('toggle-password');
-    const passwordInput = document.getElementById('password');
-
-    if (togglePasswordBtn && passwordInput) {
-        togglePasswordBtn.addEventListener('click', () => {
-            const isPassword = passwordInput.getAttribute('type') === 'password';
-            passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
-            const icon = togglePasswordBtn.querySelector('i');
-            if (icon) {
-                icon.className = isPassword ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-            }
-        });
-    }
-</script>
