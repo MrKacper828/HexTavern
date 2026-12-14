@@ -63,6 +63,7 @@ $navbarContent = ob_get_clean();
                         name="email"
                         placeholder="your.email@gmail.com"
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        maxlength="255"
                         required
                         autocomplete="email"
                     >
@@ -81,6 +82,7 @@ $navbarContent = ob_get_clean();
                         id="password"
                         name="password"
                         placeholder="SecretPassword123"
+                        maxlength="128"
                         required
                         autocomplete="current-password"
                     >
@@ -92,7 +94,7 @@ $navbarContent = ob_get_clean();
 
             <div class="checkbox-row">
                 <label class="tome-checkbox-label" for="remember">
-                    <input type="checkbox" id="remember" name="remember" class="tome-checkbox">
+                    <input type="checkbox" id="remember" name="remember" class="tome-checkbox"<?= !empty($old['remember']) ? ' checked' : '' ?>>
                     <span class="checkbox-box" aria-hidden="true"></span>
                     <span class="checkbox-text">Remember this device</span>
                 </label>

@@ -62,6 +62,8 @@ $navbarContent = ob_get_clean();
                         id="password"
                         name="password"
                         placeholder="SecretPassword123"
+                        minlength="8"
+                        maxlength="128"
                         required
                     >
                     <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password">
@@ -81,6 +83,8 @@ $navbarContent = ob_get_clean();
                         id="password-confirm"
                         name="password_confirm"
                         placeholder="Repeat your new password"
+                        minlength="8"
+                        maxlength="128"
                         required
                     >
                     <button type="button" id="toggle-password-confirm" class="input-action-btn" aria-label="Show or hide password">

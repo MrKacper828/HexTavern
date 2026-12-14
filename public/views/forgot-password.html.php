@@ -57,6 +57,7 @@ $navbarContent = ob_get_clean();
                         name="email"
                         placeholder="your.email@gmail.com"
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        maxlength="255"
                         required
                     >
                 </div>
