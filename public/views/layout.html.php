@@ -36,6 +36,10 @@
     <?php endforeach; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="/js/theme.js" defer></script>
+    <script src="/js/layout.js" defer></script>
+    <?php foreach ($scripts ?? [] as $script): ?>
+        <script src="<?= htmlspecialchars((string) $script, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <?php endforeach; ?>
 </head>
 <body>
     <header class="tavern-topbar">
@@ -114,8 +118,8 @@
                 </a>
             <?php endif; ?>
 
-            <button type="button" id="sound-toggle" class="util-btn" title="Dźwięk atmosfery" aria-label="Ambience sound">
-                <i class="fa-solid fa-volume-high"></i>
+            <button type="button" id="sound-toggle" class="util-btn" title="Mute tavern sound" aria-label="Mute tavern sound" aria-pressed="true">
+                <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
             </button>
             <button type="button" id="theme-toggle" class="util-btn" title="Zmień motyw" aria-label="Toggle theme">
                 <i class="fa-regular fa-moon"></i>
@@ -143,56 +147,5 @@
             <span>© 2026 HexTavern</span>
         </div>
     </footer>
-
-    <script>
-        const langSwitchBtn = document.getElementById('lang-switch');
-        if (langSwitchBtn) {
-            langSwitchBtn.addEventListener('click', () => {
-                const options = langSwitchBtn.querySelectorAll('.lang-option');
-                options.forEach(opt => opt.classList.toggle('active'));
-            });
-        }
-
-        const soundToggleBtn = document.getElementById('sound-toggle');
-        if (soundToggleBtn) {
-            soundToggleBtn.addEventListener('click', () => {
-                const icon = soundToggleBtn.querySelector('i');
-                if (icon) {
-                    const isMuted = icon.classList.contains('fa-volume-xmark');
-                    icon.className = isMuted ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
-                }
-            });
-        }
-
-        const userMenu = document.getElementById('user-menu');
-        const userMenuToggle = document.getElementById('user-menu-toggle');
-        const userDropdown = document.getElementById('user-dropdown');
-
-        if (userMenu && userMenuToggle && userDropdown) {
-            const setMenuOpen = (isOpen) => {
-                userDropdown.hidden = !isOpen;
-                userMenuToggle.setAttribute('aria-expanded', String(isOpen));
-                userMenu.classList.toggle('open', isOpen);
-            };
-
-            userMenuToggle.addEventListener('click', (event) => {
-                event.stopPropagation();
-                setMenuOpen(userDropdown.hidden);
-            });
-
-            document.addEventListener('click', (event) => {
-                if (!userMenu.contains(event.target)) {
-                    setMenuOpen(false);
-                }
-            });
-
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' && !userDropdown.hidden) {
-                    setMenuOpen(false);
-                    userMenuToggle.focus();
-                }
-            });
-        }
-    </script>
 </body>
 </html>
