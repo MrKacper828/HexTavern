@@ -9,9 +9,9 @@ HexTavern — aplikacja webowa w czystym PHP 8.3 do obsługi sesji gier TTRPG on
 Aktualnie aplikacja obsługuje:
 
 - stronę główną pod `GET /` (`DefaultController::index`),
-- logowanie DM-a / Admina oparte na PostgreSQL (`UserRepository`, `password_verify()`) pod `GET` / `POST /login` (`SecurityController::login`, `loginPost`),
+- logowanie DM-a / Admina oparte na PostgreSQL (`UserRepository`, `password_verify()`) pod `GET` / `POST /login` (`SecurityController::login`, `loginPost`) z limitem prób (`LoginRateLimiter`, `429` + `Retry-After`), logowaniem audytowym nieudanych prób (`error_log`), limitami długości danych wejściowych, kodem `401` oraz opcją `Remember this device` (7-dniowe ciasteczko sesyjne),
 - wylogowanie DM-a / Admina lub opuszczenie sesji gościa pod `POST /logout` (`SecurityController::logoutPost`),
-- rejestrację konta DM-a w PostgreSQL (`password_hash()`) pod `GET` / `POST /register` (`SecurityController::register`, `registerPost`),
+- rejestrację konta DM-a w PostgreSQL (`password_hash()`) pod `GET` / `POST /register` (`SecurityController::register`, `registerPost`, status `422` przy błędach walidacji),
 - odzyskiwanie hasła pod `GET` / `POST /forgot-password` (`SecurityController::forgotPassword`, `forgotPasswordPost`),
 - ustawienie nowego hasła pod `GET` / `POST /reset-password` (`SecurityController::resetPassword`, `resetPasswordPost`),
 - listę kampanii DM-a (lub wszystkich kampanii dla `admin`) pod `GET /campaigns` (`CampaignController::index`),
@@ -23,7 +23,7 @@ Aktualnie aplikacja obsługuje:
 - pełną 5-zakładkową kartę postaci (widok, edycja, upload/usuwanie portretu) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}` (`CharacterController::show`, `updatePost`),
 - skróconą pływającą kartę postaci nad stołem gry (JSON `Fetch API`: `View Only` dla sojuszników bez prywatnych pól / `Quick Edit` dla właściciela i DM-a) pod `GET` / `POST /campaigns/{campaignId}/characters/{characterId}/quick` (`CharacterController::quickShow`, `quickUpdate`),
 - trwałe usuwanie karty postaci wraz ze sprzątaniem pliku portretu pod `POST /campaigns/{campaignId}/characters/{characterId}/delete` (`CharacterController::deletePost`),
-- stronę błędu `403 Access Denied` (`AppController::renderForbidden`, `forbidden.html.php`) oraz odpowiedź `404` dla nieznanych tras (`DefaultController::notFound`).
+- stronę błędu `403 Access Denied` (`AppController::renderForbidden`, `forbidden.html.php`), stronę błędu `404` (`DefaultController::notFound`, `not-found.html.php`) oraz globalną obsługę błędów `500 Internal Server Error` (`set_exception_handler`, `DefaultController::serverError`, `server-error.html.php`, zależne od `APP_DEBUG`).
 
 ## Stack technologiczny
 
@@ -51,7 +51,7 @@ Aktualnie aplikacja obsługuje:
 │   │       ├── 004_create_characters.sql
 │   │       └── 005_seed_characters.sql
 │   ├── nginx/                      # obraz i konfiguracja Nginx
-│   └── php/                        # obraz PHP-FPM i rozszerzenia PHP
+│   └── php/                        # obraz PHP-FPM, rozszerzenia PHP i konfiguracja hextavern.ini (display_errors=Off, log_errors=On, limity, session.gc_maxlifetime=604800)
 ├── public/                         # jedyny publicznie dostępny katalog (document root)
 │   ├── css/
 │   │   ├── style.css               # globalne style, zmienne motywów (dark/light), navbar, dropdown, .sr-only
@@ -63,6 +63,8 @@ Aktualnie aplikacja obsługuje:
 │   │   └── character.css           # style pełnej 5-zakładkowej karty postaci i modala niezapisanych zmian
 │   ├── js/
 │   │   ├── theme.js                # przełącznik motywu jasny/ciemny (localStorage)
+│   │   ├── layout.js               # menu użytkownika, przełącznik języka oraz obsługa #sound-toggle (localStorage, aria-pressed, zdarzenie hextavern:soundchange)
+│   │   ├── auth.js                 # wspólny podgląd hasła i walidacja zgodności haseł w widokach auth
 │   │   ├── campaigns.js            # kopiowanie kodu pokoju do schowka
 │   │   ├── game_room.js            # logika stołu, rzutów kośćmi, notatek DM-a i nakładki karty postaci
 │   │   ├── characters.js           # potwierdzenie i usuwanie karty postaci przez Fetch API
@@ -70,9 +72,9 @@ Aktualnie aplikacja obsługuje:
 │   ├── uploads/
 │   │   └── avatars/                # wgrywane portrety postaci (ignorowane przez Git poza .gitkeep)
 │   │       └── .gitkeep
-│   ├── index.php                   # Front Controller i rejestracja tras
+│   ├── index.php                   # Front Controller, globalny handler wyjątków (500), fabryki DI i rejestracja tras
 │   └── views/                      # szablony widoków renderowane przez kontrolery
-│       ├── layout.html.php         # bazowy układ ($content, $stylesheets, $navbarContent, navbar i menu użytkownika)
+│       ├── layout.html.php         # bazowy układ ($content, $stylesheets, $scripts z defer, $navbarContent, navbar i menu użytkownika)
 │       ├── home.html.php           # strona główna
 │       ├── login.html.php          # widok logowania DM-a
 │       ├── register.html.php       # widok rejestracji konta DM-a
@@ -85,10 +87,11 @@ Aktualnie aplikacja obsługuje:
 │       ├── character.html.php      # pełna 5-zakładkowa karta postaci (edycja + upload portretu)
 │       ├── join.html.php           # dołączanie gracza do lobby przez kod
 │       ├── forbidden.html.php      # strona błędu 403 (Access Denied / CSRF)
-│       └── not-found.html.php      # strona błędu 404
+│       ├── not-found.html.php      # strona błędu 404
+│       └── server-error.html.php   # strona błędu 500 (szczegóły wyjątku wyłącznie przy APP_DEBUG=true)
 ├── src/
 │   ├── controllers/                # kontrolery aplikacji (namespace App\Controller)
-│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), jsonResponse(), flash, bezpieczna sesja, CSRF i guardy RBAC)
+│   │   ├── AppController.php       # kontroler bazowy (render(), redirect(), jsonResponse(), noContent(), flash, bezpieczna sesja, applySessionCookieLifetime(), sendNoStoreHeaders(), getClientIp(), canManageCampaign(), CSRF, guardy RBAC i DI CharacterRepository)
 │   │   ├── DefaultController.php
 │   │   ├── SecurityController.php
 │   │   ├── CampaignController.php
@@ -106,10 +109,11 @@ Aktualnie aplikacja obsługuje:
 │   │   ├── CampaignRepository.php  # CRUD/zapytania kampanii z mapowaniem na App\Model\Campaign
 │   │   └── CharacterRepository.php # pełny CRUD kart postaci i kolekcji dzieci z mapowaniem na App\Model\Character
 │   ├── Service/                    # serwisy aplikacyjne (namespace App\Service)
-│   │   └── AvatarUploader.php      # walidacja MIME/rozmiaru i bezpieczne zarządzanie plikami portretów
+│   │   ├── AvatarUploader.php      # walidacja MIME/rozmiaru i bezpieczne zarządzanie plikami portretów
+│   │   └── LoginRateLimiter.php    # plikowy rate limiter nieudanych prób logowania z oknem czasowym i blokadą
 │   ├── Database.php                # singleton połączenia PDO z PostgreSQL (App\Database)
 │   └── Routing.php                 # autorski router aplikacji
-├── .env.example                    # bezpieczny szablon zmiennych środowiskowych
+├── .env.example                    # bezpieczny szablon zmiennych środowiskowych (m.in. APP_PORT, APP_DEBUG, POSTGRES_*)
 ├── composer.json                   # konfiguracja autoloadingu PSR-4
 └── docker-compose.yaml             # definicje usług kontenerowych
 ```
@@ -133,13 +137,15 @@ przeglądarka
 
 ### Front Controller
 
-`public/index.php` jest jedynym punktem wejścia aplikacji. Ładuje autoloader Composera, rejestruje trasy, przekazuje metodę HTTP i URI do routera (`$routing->dispatch(...)`) oraz uruchamia widok 404 (`DefaultController::notFound()`), gdy żadna trasa nie pasuje.
+`public/index.php` jest jedynym punktem wejścia aplikacji. Ładuje autoloader Composera, rejestruje globalny `set_exception_handler` (zapisuje pełny wyjątek wraz ze stack trace przez `error_log()`, a klientowi zwraca bezpieczną odpowiedź JSON `500` dla żądań AJAX/JSON albo widok `DefaultController::serverError()` z ewentualnymi szczegółami wyłącznie przy `APP_DEBUG=true`), konfiguruje leniwe fabryki DI kontrolerów przez `registerControllerFactory()` ze współdzielonym połączeniem `PDO`, rejestruje trasy (`get`, `post`, `patch`, `delete`), przekazuje metodę HTTP i URI do routera (`$routing->dispatch(...)`) oraz uruchamia widok 404 (`DefaultController::notFound()`), gdy żadna trasa nie pasuje.
 
 Nowe trasy dodawaj w tym pliku w postaci:
 
 ```php
 $routing->get('/example', ExampleController::class, 'index');
 $routing->post('/example', ExampleController::class, 'store');
+$routing->patch('/example/{id}', ExampleController::class, 'update');
+$routing->delete('/example/{id}', ExampleController::class, 'destroy');
 ```
 
 ### Router
@@ -148,25 +154,25 @@ $routing->post('/example', ExampleController::class, 'store');
 
 Przykład: `/campaigns/{id}` wywołuje `CampaignController::show(int $id)`.
 
-Router obsługuje obecnie metody GET i POST. Nie dodawaj logiki biznesowej do routera.
+Router obsługuje metody `GET`, `POST`, `PATCH` oraz `DELETE` i wspiera wstrzykiwanie zależności przez fabryki rejestrowane metodą `registerControllerFactory()`. Nie dodawaj logiki biznesowej do routera.
 
 ### Controller
 
-Kontrolery znajdują się w `src/controllers/`, używają przestrzeni nazw `App\Controller` i dziedziczą po `AppController`. Ich zadaniem jest:
+Kontrolery znajdują się w `src/controllers/`, używają przestrzeni nazw `App\Controller` i dziedziczą po `AppController`. Repozytoria i serwisy (`UserRepository`, `LoginRateLimiter`, `CampaignRepository`, `CharacterRepository`, `AvatarUploader`) są wstrzykiwane przez konstruktory (spinane w `public/index.php`). Zadaniem kontrolera jest:
 
 - odebranie i walidacja danych wejściowych,
 - wywołanie modelu, repozytorium lub serwisu,
 - przygotowanie danych dla widoku,
 - wybranie szablonu przez `$this->render(string $template, array $variables = [])` albo przekierowanie po sukcesie żądania `POST` metodą `$this->redirect(string $path): never` (kod `303 See Other`, wzorzec PRG).
 
-Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` (walidacja i przekierowanie `303`, często z sufiksem `*Post()` lub `store()`). Logowanie, rejestracja, tworzenie kampanii, dołączanie kodem pokoju oraz obsługa kart postaci korzystają z repozytoriów PostgreSQL (`UserRepository`, `CampaignRepository`, `CharacterRepository`) i modeli DAO `src/Model/*`, zwracając `404` (`not-found` lub JSON `404`) dla nieistniejących rekordów oraz `403` przy naruszeniu własności lub CSRF; tymczasowy charakter mają już wyłącznie formularze resetu hasła (`/forgot-password`, `/reset-password`) do czasu podpięcia PHPMailera. `CharacterController` wykorzystuje także serwis `AvatarUploader` do obsługi portretów oraz udostępnia endpointy JSON (`Fetch API`) do usuwania kart i pływającego podglądu/szybkiej edycji na stole gry. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
+Trasy formularzy są rozdzielane na akcję `GET` (wyświetlenie) oraz `POST` (walidacja i przekierowanie `303`, często z sufiksem `*Post()` lub `store()`). Logowanie, rejestracja, tworzenie kampanii, dołączanie kodem pokoju oraz obsługa kart postaci korzystają z repozytoriów PostgreSQL (`UserRepository`, `CampaignRepository`, `CharacterRepository`) i modeli DAO `src/Model/*`, zwracając `404` (`not-found` lub JSON `404`) dla nieistniejących rekordów, `403` przy naruszeniu własności lub CSRF oraz `401`/`422`/`429` i audytowe wpisy `error_log()` w `SecurityController` (z ochroną `LoginRateLimiter`); tymczasowy charakter mają już wyłącznie formularze resetu hasła (`/forgot-password`, `/reset-password`) do czasu podpięcia PHPMailera. `CharacterController` wykorzystuje także serwis `AvatarUploader` do obsługi portretów oraz udostępnia endpointy JSON (`Fetch API`) do usuwania kart i pływającego podglądu/szybkiej edycji na stole gry. Kontroler powinien być cienki — nie umieszczaj w nim rozbudowanych zapytań SQL, kodu HTML ani reguł CSS.
 
 ### Sesje, CSRF, role i ochrona tras (RBAC)
 
-`AppController` zarządza sesją PHP (`ensureSession()` ustawia `session.use_strict_mode=1` oraz ciasteczko sesyjne z `lifetime=0`, `path='/'`, `httponly=true`, `samesite='Lax'` i `secure` wykrywanym z `HTTPS`/`HTTP_X_FORWARDED_PROTO`, a `logoutPost()` kasuje ciasteczko spójnymi opcjami) i w `$_SESSION['user']` rozróżnia trzy role aktywnej sesji:
+`AppController` zarządza sesją PHP (`ensureSession()` ustawia `session.use_strict_mode=1` oraz ciasteczko sesyjne z `lifetime=0`, `path='/'`, `httponly=true`, `samesite='Lax'` i `secure` wykrywanym przez `isHttpsRequest()` z `HTTPS`/`HTTP_X_FORWARDED_PROTO`, `applySessionCookieLifetime()` pozwala wydłużyć czas życia cookie na 7 dni przy zaznaczonym `Remember this device`, a `logoutPost()` kasuje ciasteczko spójnymi opcjami) i w `$_SESSION['user']` rozróżnia trzy role aktywnej sesji:
 
-- `'dm'` — zalogowany Mistrz Gry (`id`, `name`, `email`, `role`, `logged_in_at`),
-- `'admin'` — administrator systemu (`id`, `name`, `email`, `role`, `logged_in_at`) z pełnym podglądem kampanii wszystkich DM-ów,
+- `'dm'` — zalogowany Mistrz Gry (`id`, `name`, `email`, `role`, `remember`, `logged_in_at`),
+- `'admin'` — administrator systemu (`id`, `name`, `email`, `role`, `remember`, `logged_in_at`) z pełnym podglądem kampanii wszystkich DM-ów,
 - `'guest'` — gracz dołączony kodem pokoju (`name`, `role`, `room_code`, `campaign_id`, `character_id`).
 
 Metoda `AppController::render()` automatycznie przekazuje do wszystkich widoków zmienne globalne `$isLoggedIn`, `$userRole`, `$userName`, `$guestCampaignId`, `$csrfToken` oraz `$isAdmin` (wykorzystywane m.in. w pasku górnym, formularzach i rozwijanym menu w `layout.html.php`).
@@ -174,12 +180,13 @@ Metoda `AppController::render()` automatycznie przekazuje do wszystkich widoków
 Ochrona CSRF, autoryzacja tras, komunikaty flash, odpowiedzi JSON i nawigacja sesyjna opierają się na metodach pomocniczych w `AppController`:
 
 - `csrfToken()` / `isCsrfTokenValid()` / `verifyCsrfOrFail(bool $asJson = false)` — generują token CSRF w sesji (`bin2hex(random_bytes(32))`), weryfikują go przez `hash_equals()` z `$_POST['csrf_token']` lub nagłówka `HTTP_X_CSRF_TOKEN` (`<meta name="csrf-token">` w `layout.html.php`, ukryte pola `csrf_token` we wszystkich formularzach `POST`, nagłówek `X-CSRF-Token` w `characters.js` i `game_room.js`), a przy błędzie zwracają `403` (JSON lub `renderForbidden()`),
-- `getCurrentUserId()` / `isDmOrAdmin()` / `isAdmin()` — odczytują tożsamość i rolę zalogowanego użytkownika,
-- `requireAuthenticated(bool $asJson = false)` — wymusza aktywną sesję (`401` JSON dla AJAX, `401` dla nieautoryzowanego `POST`, przekierowanie na `/login` dla zwykłego `GET`),
+- `getCurrentUserId()` / `isDmOrAdmin()` / `isAdmin()` / `canManageCampaign()` — odczytują tożsamość, rolę oraz własność kampanii (`admin` lub właściciel `dm`),
+- `getClientIp()` — odczytuje adres IP klienta (`REMOTE_ADDR`) m.in. na potrzeby rate limitera i logów audytowych,
+- `sendNoStoreHeaders()` / `requireAuthenticated(bool $asJson = false)` — wymuszają aktywną sesję (`401` JSON dla AJAX, `401` dla nieautoryzowanego `POST`, przekierowanie na `/login` dla zwykłego `GET`) i wysyłają nagłówki `Cache-Control: no-store, no-cache, must-revalidate, private`, `Pragma: no-cache`, `Expires: 0` (ochrona przed przyciskiem „Wstecz” po wylogowaniu),
 - `requireDm(bool $asJson = false)` — wymusza rolę `'dm'` lub `'admin'` (gość zostaje przekierowany do swojego pokoju przy `GET`, a przy `POST`/JSON otrzymuje `403`),
 - `redirectIfAuthenticated()` — blokuje dostęp do tras auth (`/login`, `/register`, `/forgot-password`, `/reset-password`) oraz `/campaigns/join` dla użytkowników z aktywną sesją (`dm` / `admin` → `/campaigns`, `guest` → `/campaigns/{campaign_id}`),
-- `getGuestCharacterId()` / `setGuestCharacterId()` / `resolveGuestCharacterId()` — przypisują lub tworzą kartę postaci gościa w PostgreSQL i utrzymują jej ID w sesji,
-- `setFlash()` / `pullFlash()` oraz `jsonResponse()` — obsługują jednorazowe komunikaty flash (PRG) oraz ustandaryzowane odpowiedzi JSON dla zapytań `Fetch API`,
+- `getGuestCharacterId()` / `setGuestCharacterId()` / `resolveGuestCharacterId()` — przypisują lub tworzą kartę postaci gościa w PostgreSQL (przez wstrzyknięte `CharacterRepository`) i utrzymują jej ID w sesji,
+- `setFlash()` / `pullFlash()`, `jsonResponse()` (z `JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR`) oraz `noContent()` (`204 No Content`) — obsługują jednorazowe komunikaty flash (PRG) oraz ustandaryzowane odpowiedzi API dla zapytań `Fetch API`,
 - `rememberLastDmCampaignId()` / `getLastDmCampaignId()` — zapamiętują ostatnio odwiedzoną kampanię DM-a/Admina w sesji na potrzeby zakładek `Game / Table` i `Characters / Scrolls`,
 - **Kontrola własności zasobów (RBAC):** `dm` widzi na `/campaigns` tylko własne kampanie (`findAllByDmId`) i otrzymuje `403` (`renderForbidden` lub `403` JSON) przy próbie wejścia/edycji/usunięcia cudzej kampanii lub jej kart postaci; `admin` może przeglądać i zarządzać wszystkimi kampaniami; `guest` może wejść wyłącznie do pokoju `getGuestCampaignId()` i edytować wyłącznie własną kartę postaci (`GET` cudzej karty przekierowuje na stół, `POST` zwraca `403`, a `quickShow()` filtruje prywatne pola towarzyszy po stronie serwera).
 
@@ -202,7 +209,7 @@ Po dodaniu lub przeniesieniu klas odśwież autoloader poleceniem `composer dump
 
 ### View
 
-Widoki znajdują się w `public/views/` i mają rozszerzenie `*.html.php`. Metoda `AppController::render()` buforuje wskazany szablon widoku do zmiennej `$content`, rozpakowuje przekazane zmienne przez `extract($variables, EXTR_SKIP)` i dołącza bazowy `public/views/layout.html.php`. W widokach można opcjonalnie przekazać tablicę `$stylesheets` (dodatkowe arkusze CSS) oraz `$navbarContent` (zakładki nawigacji w środku górnego paska). Błędy walidacji formularzy renderowane są wspólnymi klasami `.form-errors` / `.form-error-item`.
+Widoki znajdują się w `public/views/` i mają rozszerzenie `*.html.php`. Metoda `AppController::render()` buforuje wskazany szablon widoku do zmiennej `$content`, rozpakowuje przekazane zmienne przez `extract($variables, EXTR_SKIP)` i dołącza bazowy `public/views/layout.html.php`. W widokach można opcjonalnie przekazać tablice `$stylesheets` (dodatkowe arkusze CSS) i `$scripts` (skrypty JS ładowane z atrybutem `defer` w `<head>`) oraz `$navbarContent` (zakładki nawigacji w środku górnego paska). Szablony widoków nie zawierają stylów inline (`style="..."`) ani bloków inline `<script>` (poza krótkim skryptem anty-FOUC motywu w `<head>` w `layout.html.php`). Błędy walidacji formularzy renderowane są wspólnymi klasami `.form-errors` / `.form-error-item`.
 
 Widoki odpowiadają wyłącznie za prezentację. Dozwolone są w nich proste instrukcje warunkowe i pętle, ale nie logika biznesowa, operacje na bazie danych ani obsługa routingu.
 

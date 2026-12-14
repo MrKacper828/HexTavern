@@ -11,8 +11,7 @@
         const helper = document.createElement('textarea');
         helper.value = text;
         helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
+        helper.className = 'sr-only';
         document.body.appendChild(helper);
         helper.select();
         document.execCommand('copy');

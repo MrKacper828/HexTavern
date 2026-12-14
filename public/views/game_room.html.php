@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/game_room.css'];
+$scripts = ['/js/game_room.js'];
 
 $isGuest = ($userRole ?? null) === 'guest';
 $safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
@@ -502,5 +503,3 @@ $navbarContent = ob_get_clean();
         </footer>
     </div>
 </dialog>
-
-<script src="/js/game_room.js" defer></script>

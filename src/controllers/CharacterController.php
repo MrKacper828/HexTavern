@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Campaign;
 use App\Model\Character;
 use App\Model\CharacterFeature;
 use App\Model\CharacterSpell;
@@ -17,12 +16,24 @@ use Throwable;
 
 final class CharacterController extends AppController
 {
+    private CampaignRepository $campaignRepository;
+    private AvatarUploader $avatarUploader;
+
+    public function __construct(
+        ?CampaignRepository $campaignRepository = null,
+        ?CharacterRepository $characterRepository = null,
+        ?AvatarUploader $avatarUploader = null,
+    ) {
+        parent::__construct($characterRepository ?? new CharacterRepository());
+        $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
+        $this->avatarUploader = $avatarUploader ?? new AvatarUploader();
+    }
+
     public function index(int $id): void
     {
         $this->requireDm();
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($id);
+        $campaign = $this->campaignRepository->findByIdWithDm($id);
 
         if ($campaign === null) {
             http_response_code(404);
@@ -39,7 +50,7 @@ final class CharacterController extends AppController
 
         $this->rememberLastDmCampaignId($id);
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $characters = $characterRepository->findByCampaignId($id);
         $characterSubtitles = [];
         foreach ($characters as $character) {
@@ -72,8 +83,7 @@ final class CharacterController extends AppController
             }
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
 
         if ($campaign === null) {
             http_response_code(404);
@@ -90,7 +100,7 @@ final class CharacterController extends AppController
 
         $this->rememberLastDmCampaignId($campaignId);
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $character = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($character === null) {
@@ -131,8 +141,7 @@ final class CharacterController extends AppController
             }
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
 
         if ($campaign === null) {
             http_response_code(404);
@@ -147,7 +156,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $existing = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($existing === null) {
@@ -231,7 +240,7 @@ final class CharacterController extends AppController
         $features = $this->extractFeaturesFromPost($_POST);
         $spells = $this->extractSpellsFromPost($_POST);
 
-        $avatarUploader = new AvatarUploader();
+        $avatarUploader = $this->avatarUploader;
         $removeAvatar = (string) ($_POST['remove_avatar'] ?? '') === '1';
         $hasNewAvatar = $avatarUploader->hasUploadedFile($_FILES, 'avatar');
         $uploadedAvatarPath = null;
@@ -301,8 +310,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
@@ -319,7 +327,7 @@ final class CharacterController extends AppController
         $rawName = trim((string) ($_POST['name'] ?? ''));
         $name = $rawName !== '' ? mb_substr($rawName, 0, 120) : 'New Adventurer';
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $newCharacterId = $characterRepository->create($campaignId, [
             'name' => $name,
         ]);
@@ -340,8 +348,7 @@ final class CharacterController extends AppController
             $this->redirect('/campaigns/' . $this->getGuestCampaignId() . '/my-character');
         }
 
-        $campaignRepository = new CampaignRepository();
-        if ($campaignRepository->findByIdWithDm($campaignId) === null) {
+        if ($this->campaignRepository->findByIdWithDm($campaignId) === null) {
             http_response_code(404);
             $this->render('not-found', [
                 'pageTitle' => 'Campaign Not Found',
@@ -363,8 +370,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
             if ($isJsonRequest) {
                 $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
@@ -388,7 +394,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $deleted = $characterRepository->deleteById($campaignId, $characterId);
 
         if ($deleted === null) {
@@ -407,7 +413,7 @@ final class CharacterController extends AppController
         $deletedAvatarPath = isset($deleted['avatar_path']) && is_string($deleted['avatar_path'])
             ? $deleted['avatar_path']
             : null;
-        (new AvatarUploader())->delete($deletedAvatarPath);
+        $this->avatarUploader->delete($deletedAvatarPath);
 
         if ($isJsonRequest) {
             $this->jsonResponse([
@@ -430,8 +436,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
             $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
             return;
@@ -442,7 +447,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $character = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($character === null) {
@@ -477,8 +482,7 @@ final class CharacterController extends AppController
             }
         }
 
-        $campaignRepository = new CampaignRepository();
-        $campaign = $campaignRepository->findByIdWithDm($campaignId);
+        $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
             $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
             return;
@@ -489,7 +493,7 @@ final class CharacterController extends AppController
             return;
         }
 
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
         $existing = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($existing === null) {
@@ -556,17 +560,6 @@ final class CharacterController extends AppController
         $requestedWith = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
 
         return str_contains($accept, 'application/json') || $requestedWith === 'xmlhttprequest';
-    }
-
-    private function canManageCampaign(Campaign $campaign): bool
-    {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
-        $userId = $this->getCurrentUserId();
-
-        return $userId !== null && $campaign->isOwnedBy($userId);
     }
 
     private function buildDraftCharacter(

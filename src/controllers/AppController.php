@@ -4,10 +4,27 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Campaign;
 use App\Repository\CharacterRepository;
 
 abstract class AppController
 {
+    protected ?CharacterRepository $characterRepository = null;
+
+    public function __construct(?CharacterRepository $characterRepository = null)
+    {
+        $this->characterRepository = $characterRepository;
+    }
+
+    protected function getCharacterRepository(): CharacterRepository
+    {
+        if ($this->characterRepository === null) {
+            $this->characterRepository = new CharacterRepository();
+        }
+
+        return $this->characterRepository;
+    }
+
     protected function render(string $template, array $variables = []): void
     {
         $viewsPath = dirname(__DIR__, 2) . '/public/views';
@@ -42,18 +59,48 @@ abstract class AppController
         require $layoutPath;
     }
 
+    protected function isHttpsRequest(): bool
+    {
+        $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+
+        return ($https !== '' && $https !== 'off') || $forwardedProto === 'https';
+    }
+
+    protected function getClientIp(): string
+    {
+        $remoteAddr = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+
+        return $remoteAddr !== '' ? $remoteAddr : 'unknown';
+    }
+
+    protected function applySessionCookieLifetime(int $lifetimeSeconds): void
+    {
+        $this->ensureSession();
+
+        $sessionName = session_name();
+        $sessionId = session_id();
+        if (!ini_get('session.use_cookies') || !is_string($sessionName) || $sessionName === '' || !is_string($sessionId) || $sessionId === '') {
+            return;
+        }
+
+        setcookie($sessionName, $sessionId, [
+            'expires' => $lifetimeSeconds > 0 ? time() + $lifetimeSeconds : 0,
+            'path' => '/',
+            'secure' => $this->isHttpsRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
     protected function ensureSession(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
-            $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
-            $isHttps = ($https !== '' && $https !== 'off') || $forwardedProto === 'https';
-
             ini_set('session.use_strict_mode', '1');
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path' => '/',
-                'secure' => $isHttps,
+                'secure' => $this->isHttpsRequest(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
@@ -151,8 +198,32 @@ abstract class AppController
         return in_array($this->getUserRole(), ['dm', 'admin'], true);
     }
 
+    protected function canManageCampaign(Campaign $campaign): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $userId = $this->getCurrentUserId();
+
+        return $userId !== null && $campaign->isOwnedBy($userId);
+    }
+
+    protected function sendNoStoreHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
+
     protected function requireAuthenticated(bool $asJson = false): void
     {
+        $this->sendNoStoreHeaders();
+
         if ($this->getUserRole() !== null) {
             return;
         }
@@ -237,7 +308,7 @@ abstract class AppController
     protected function resolveGuestCharacterId(int $campaignId): int
     {
         $existingId = $this->getGuestCharacterId();
-        $characterRepository = new CharacterRepository();
+        $characterRepository = $this->getCharacterRepository();
 
         if ($existingId !== null && $characterRepository->existsInCampaign($campaignId, $existingId)) {
             return $existingId;
@@ -296,7 +367,12 @@ abstract class AppController
     {
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=UTF-8');
-        echo json_encode($payload, JSON_THROW_ON_ERROR);
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
+    protected function noContent(): void
+    {
+        http_response_code(204);
     }
 
     protected function setFlash(string $key, string $message): void

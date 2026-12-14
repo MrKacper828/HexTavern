@@ -57,6 +57,7 @@ $navbarContent = ob_get_clean();
                         name="room_code"
                         placeholder="HEX-A7K9M2"
                         value="<?= htmlspecialchars((string) ($old['room_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        maxlength="32"
                         required
                     >
                 </div>
@@ -72,6 +73,8 @@ $navbarContent = ob_get_clean();
                         name="username"
                         placeholder="HappyPlayer21"
                         value="<?= htmlspecialchars((string) ($old['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        minlength="2"
+                        maxlength="50"
                         required
                     >
                 </div>

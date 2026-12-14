@@ -42,6 +42,7 @@ services:
     volumes:
       - .:/app
     environment:
+      APP_DEBUG: ${APP_DEBUG:-false}
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB}

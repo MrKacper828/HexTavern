@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/login.css'];
+$scripts = ['/js/auth.js'];
 
 ob_start();
 ?>
@@ -93,9 +94,10 @@ $navbarContent = ob_get_clean();
                         name="password"
                         placeholder="SecretPassword123"
                         minlength="8"
+                        maxlength="128"
                         required
                     >
-                    <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password">
+                    <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password" aria-pressed="false">
                         <i class="fa-regular fa-eye"></i>
                     </button>
                 </div>
@@ -113,9 +115,10 @@ $navbarContent = ob_get_clean();
                         name="password_confirm"
                         placeholder="Repeat your password"
                         minlength="8"
+                        maxlength="128"
                         required
                     >
-                    <button type="button" id="toggle-password-confirm" class="input-action-btn" aria-label="Show or hide password">
+                    <button type="button" id="toggle-password-confirm" class="input-action-btn" aria-label="Show or hide password" aria-pressed="false">
                         <i class="fa-regular fa-eye"></i>
                     </button>
                 </div>
@@ -128,59 +131,3 @@ $navbarContent = ob_get_clean();
         </form>
     </section>
 </main>
-
-<script>
-    const setupPasswordToggle = (btnId, inputId) => {
-        const btn = document.getElementById(btnId);
-        const input = document.getElementById(inputId);
-        if (!btn || !input) return;
-
-        btn.addEventListener('click', () => {
-            const isPassword = input.getAttribute('type') === 'password';
-            input.setAttribute('type', isPassword ? 'text' : 'password');
-            const icon = btn.querySelector('i');
-            if (icon) {
-                icon.className = isPassword ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-            }
-        });
-    };
-
-    setupPasswordToggle('toggle-password', 'password');
-    setupPasswordToggle('toggle-password-confirm', 'password-confirm');
-
-    // Weryfikacja zgodności haseł na żywo
-    const passwordInput = document.getElementById('password');
-    const confirmInput = document.getElementById('password-confirm');
-    const indicator = document.getElementById('password-match-status');
-    const matchText = indicator ? indicator.querySelector('.match-text') : null;
-
-    const checkPasswordMatch = () => {
-        if (!confirmInput || !passwordInput || !indicator || !matchText) return;
-
-        // Jeśli confirm password jest jeszcze puste, ukrywamy wskaźnik
-        if (confirmInput.value.length === 0) {
-            indicator.classList.remove('active', 'mismatch', 'matched');
-            confirmInput.setCustomValidity('');
-            return;
-        }
-
-        indicator.classList.add('active');
-
-        if (passwordInput.value === confirmInput.value) {
-            indicator.classList.remove('mismatch');
-            indicator.classList.add('matched');
-            matchText.textContent = 'Passwords match';
-            confirmInput.setCustomValidity('');
-        } else {
-            indicator.classList.remove('matched');
-            indicator.classList.add('mismatch');
-            matchText.textContent = 'Passwords do not match';
-            confirmInput.setCustomValidity('Passwords do not match');
-        }
-    };
-
-    if (passwordInput && confirmInput) {
-        confirmInput.addEventListener('input', checkPasswordMatch);
-        passwordInput.addEventListener('input', checkPasswordMatch);
-    }
-</script>

@@ -6,11 +6,114 @@ use App\Controller\DefaultController;
 use App\Controller\CampaignController;
 use App\Controller\SecurityController;
 use App\Controller\CharacterController;
+use App\Database;
+use App\Repository\CampaignRepository;
+use App\Repository\CharacterRepository;
+use App\Repository\UserRepository;
 use App\Routing;
+use App\Service\AvatarUploader;
+use App\Service\LoginRateLimiter;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
+set_exception_handler(static function (\Throwable $exception): void {
+    error_log(sprintf(
+        '[HexTavern] Uncaught %s: %s in %s:%d%s%s',
+        $exception::class,
+        $exception->getMessage(),
+        $exception->getFile(),
+        $exception->getLine(),
+        PHP_EOL,
+        $exception->getTraceAsString(),
+    ));
+
+    $isDebug = in_array(
+        strtolower(trim((string) (getenv('APP_DEBUG') ?: 'false'))),
+        ['1', 'true', 'yes', 'on'],
+        true,
+    );
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+    $requestedWith = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+    $isJsonRequest = str_contains($accept, 'application/json')
+        || str_contains($contentType, 'application/json')
+        || $requestedWith === 'xmlhttprequest';
+
+    if ($isJsonRequest) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(
+            [
+                'ok' => false,
+                'error' => $isDebug ? $exception->getMessage() : 'Internal server error.',
+            ],
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+        return;
+    }
+
+    try {
+        (new DefaultController())->serverError($exception, $isDebug);
+    } catch (\Throwable $renderError) {
+        error_log(sprintf(
+            '[HexTavern] Failed to render 500 view (%s): %s in %s:%d',
+            $renderError::class,
+            $renderError->getMessage(),
+            $renderError->getFile(),
+            $renderError->getLine(),
+        ));
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo '500 Internal Server Error';
+    }
+});
+
 $routing = new Routing();
+
+$getConnection = static fn (): \PDO => Database::getInstance()->getConnection();
+
+$routing->registerControllerFactory(
+    SecurityController::class,
+    static fn (): SecurityController => new SecurityController(
+        new UserRepository($getConnection()),
+        new LoginRateLimiter(),
+    ),
+);
+
+$routing->registerControllerFactory(
+    CampaignController::class,
+    static function () use ($getConnection): CampaignController {
+        $connection = $getConnection();
+
+        return new CampaignController(
+            new CampaignRepository($connection),
+            new CharacterRepository($connection),
+        );
+    },
+);
+
+$routing->registerControllerFactory(
+    CharacterController::class,
+    static function () use ($getConnection): CharacterController {
+        $connection = $getConnection();
+
+        return new CharacterController(
+            new CampaignRepository($connection),
+            new CharacterRepository($connection),
+            new AvatarUploader(),
+        );
+    },
+);
 
 $routing->get('/', DefaultController::class, 'index');
 
