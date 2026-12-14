@@ -59,18 +59,48 @@ abstract class AppController
         require $layoutPath;
     }
 
+    protected function isHttpsRequest(): bool
+    {
+        $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+
+        return ($https !== '' && $https !== 'off') || $forwardedProto === 'https';
+    }
+
+    protected function getClientIp(): string
+    {
+        $remoteAddr = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+
+        return $remoteAddr !== '' ? $remoteAddr : 'unknown';
+    }
+
+    protected function applySessionCookieLifetime(int $lifetimeSeconds): void
+    {
+        $this->ensureSession();
+
+        $sessionName = session_name();
+        $sessionId = session_id();
+        if (!ini_get('session.use_cookies') || !is_string($sessionName) || $sessionName === '' || !is_string($sessionId) || $sessionId === '') {
+            return;
+        }
+
+        setcookie($sessionName, $sessionId, [
+            'expires' => $lifetimeSeconds > 0 ? time() + $lifetimeSeconds : 0,
+            'path' => '/',
+            'secure' => $this->isHttpsRequest(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
     protected function ensureSession(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
-            $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
-            $isHttps = ($https !== '' && $https !== 'off') || $forwardedProto === 'https';
-
             ini_set('session.use_strict_mode', '1');
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path' => '/',
-                'secure' => $isHttps,
+                'secure' => $this->isHttpsRequest(),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);

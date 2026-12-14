@@ -14,6 +14,10 @@ use RuntimeException;
 
 final class CampaignController extends AppController
 {
+    private const MAX_ROOM_CODE_LENGTH = 32;
+    private const MIN_GUEST_USERNAME_LENGTH = 2;
+    private const MAX_GUEST_USERNAME_LENGTH = 50;
+
     private CampaignRepository $campaignRepository;
 
     public function __construct(
@@ -207,13 +211,19 @@ final class CampaignController extends AppController
 
         if ($roomCode === '') {
             $errors[] = 'Please enter a room code.';
+        } elseif (mb_strlen($roomCode) > self::MAX_ROOM_CODE_LENGTH) {
+            $errors[] = 'Room code cannot exceed 32 characters.';
         }
 
+        $usernameLength = mb_strlen($username);
         if ($username === '') {
             $errors[] = 'Please enter a username.';
+        } elseif ($usernameLength < self::MIN_GUEST_USERNAME_LENGTH || $usernameLength > self::MAX_GUEST_USERNAME_LENGTH) {
+            $errors[] = 'Username must be between 2 and 50 characters.';
         }
 
         if ($errors !== []) {
+            http_response_code(422);
             $this->render('join', [
                 'pageTitle' => 'Dołączanie do rozgrywki',
                 'errors' => $errors,
@@ -227,6 +237,7 @@ final class CampaignController extends AppController
 
         $campaign = $this->campaignRepository->findByRoomCode($roomCode);
         if ($campaign === null) {
+            http_response_code(422);
             $this->render('join', [
                 'pageTitle' => 'Dołączanie do rozgrywki',
                 'errors' => ['No campaign found for this room code.'],

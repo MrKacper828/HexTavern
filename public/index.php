@@ -12,6 +12,7 @@ use App\Repository\CharacterRepository;
 use App\Repository\UserRepository;
 use App\Routing;
 use App\Service\AvatarUploader;
+use App\Service\LoginRateLimiter;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -85,6 +86,7 @@ $routing->registerControllerFactory(
     SecurityController::class,
     static fn (): SecurityController => new SecurityController(
         new UserRepository($getConnection()),
+        new LoginRateLimiter(),
     ),
 );
 
