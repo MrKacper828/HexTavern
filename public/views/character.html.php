@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/character.css'];
+$scripts = ['/js/character.js'];
 
 $isGuest = ($userRole ?? null) === 'guest';
 $safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
@@ -931,5 +932,3 @@ $navbarContent = ob_get_clean();
         </div>
     </div>
 </dialog>
-
-<script src="/js/character.js" defer></script>

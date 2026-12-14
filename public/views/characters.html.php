@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/characters.css'];
+$scripts = ['/js/characters.js'];
 
 $safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
 $safeCampaignName = htmlspecialchars($campaign->name() !== '' ? $campaign->name() : 'Unknown Campaign', ENT_QUOTES, 'UTF-8');
@@ -147,5 +148,3 @@ $navbarContent = ob_get_clean();
         </div>
     </div>
 </dialog>
-
-<script src="/js/characters.js" defer></script>

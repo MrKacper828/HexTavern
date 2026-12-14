@@ -1,5 +1,6 @@
 <?php
 $stylesheets = ['/css/campaigns.css'];
+$scripts = ['/js/campaigns.js'];
 
 $activeId = $activeCampaignId ?? null;
 $gameTableUrl = $activeId !== null
@@ -115,5 +116,3 @@ $navbarContent = ob_get_clean();
         </section>
     </div>
 </main>
-
-<script src="/js/campaigns.js" defer></script>
