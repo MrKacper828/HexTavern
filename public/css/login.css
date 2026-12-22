@@ -153,6 +153,26 @@
     text-align: center;
 }
 
+/* Komunikaty ostrzegawcze */
+.form-warning {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0.5rem 0 1.25rem;
+    padding: 0.625rem 0.875rem;
+    background: rgba(217, 138, 22, 0.2);
+    border: 0.0625rem solid rgba(255, 178, 71, 0.5);
+    border-radius: 0.375rem;
+}
+
+.form-warning-item {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #ffd79a;
+    line-height: 1.35;
+    text-align: center;
+}
+
 /* Formularz wewnątrz karty */
 .tome-form {
     display: flex;
@@ -280,6 +300,19 @@
     font-style: italic;
 }
 
+.field-input-wrap input.code-input {
+    text-align: center;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: 0.35em;
+    font-variant-numeric: tabular-nums;
+}
+
+.field-input-wrap input.code-input::placeholder {
+    letter-spacing: 0.35em;
+    font-style: normal;
+}
+
 .input-action-btn {
     background: transparent;
     border: none;
@@ -396,6 +429,40 @@
     color: var(--color-brand);
 }
 
+/* Przycisk drugorzędny (np. ponowna wysyłka kodu) */
+.resend-form {
+    margin-top: 0.875rem;
+}
+
+.tome-secondary-btn {
+    width: 100%;
+    padding: 0.625rem 1rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    background: transparent;
+    border: 0.0625rem solid rgba(255, 158, 44, 0.45);
+    border-radius: 0.5rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.tome-secondary-btn:hover {
+    border-color: var(--color-brand);
+    background: rgba(255, 158, 44, 0.12);
+    color: var(--color-text);
+}
+
+.tome-secondary-btn i {
+    color: var(--color-brand);
+    font-size: 0.75rem;
+}
+
 /* Stopka formularza (rejestracja) */
 .form-footer {
     margin-top: 1.5rem;
@@ -406,6 +473,10 @@
     margin: 0;
     font-size: 1rem;
     color: rgba(255, 255, 255, 0.7);
+}
+
+.form-footer p + p {
+    margin-top: 0.5rem;
 }
 
 .register-link {
@@ -467,6 +538,16 @@
     font-weight: 600;
 }
 
+[data-theme="light"] .form-warning {
+    background: rgba(217, 138, 22, 0.14);
+    border-color: rgba(184, 107, 0, 0.42);
+}
+
+[data-theme="light"] .form-warning-item {
+    color: #8a4a00;
+    font-weight: 600;
+}
+
 [data-theme="light"] .field-label {
     color: rgba(43, 24, 10, 0.85);
 }
@@ -517,6 +598,21 @@
 
 [data-theme="light"] .tome-submit-btn i {
     color: #1a0f07;
+}
+
+[data-theme="light"] .tome-secondary-btn {
+    border-color: rgba(184, 107, 0, 0.45);
+    color: rgba(43, 24, 10, 0.85);
+}
+
+[data-theme="light"] .tome-secondary-btn:hover {
+    border-color: #b85d00;
+    background: rgba(255, 158, 44, 0.16);
+    color: #1a0f07;
+}
+
+[data-theme="light"] .tome-secondary-btn i {
+    color: #a04f00;
 }
 
 [data-theme="light"] .form-footer p {
