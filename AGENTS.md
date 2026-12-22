@@ -99,5 +99,5 @@ composer.json, docker-compose.yaml
 ## Kontekst produktu i styl pracy
 
 - **Cel projektu:** HexTavern to aplikacja webowa do sesji TTRPG online (lobby z kodem `HEX-XXXXXX`, rzuty kośćmi, 5-zakładkowe karty postaci *CWD*, notatki DM-a), pisana w czystym PHP 8.3 i Vanilla JS bez frameworków PHP/JS.
-- **Praca etapami:** większe etapy dziel na małe, niezależne pod-części realizowane po kolei (np. `3.1`, `3.2`) na dedykowanych branchach `feature/<nazwa>`.
+- **Praca etapami:** większe etapy dziel na małe, niezależne pod-części realizowane po kolei (np. `3.1`, `3.2`) + sugestia 1 dedykowanego brancha na etap `feature/<nazwa>`.
 - **Niejednoznaczności:** jeśli wymaganie jest niejednoznaczne, wybierz rozwiązanie zgodne z istniejącymi wzorcami w projekcie; pytaj tylko wtedy, gdy wybór istotnie zmieni zachowanie aplikacji.
