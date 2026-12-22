@@ -78,6 +78,18 @@ final class UserRepository extends Repository
         return (int) $statement->fetchColumn();
     }
 
+    public function updatePasswordHash(int $userId, string $passwordHash): void
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+            SET password_hash = :password_hash
+            WHERE id = :id',
+        );
+        $statement->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
     private function mapUser(array $row): User
     {
         return new User(
