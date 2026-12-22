@@ -518,8 +518,9 @@ final class SecurityController extends AppController
         }
 
         $this->redirectIfAuthenticated();
+        $this->ensureSession();
 
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         $errors = [];
 
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -536,15 +537,51 @@ final class SecurityController extends AppController
             return;
         }
 
+        $_SESSION['password_reset_email'] = $email;
+
+        $user = $this->userRepository->findByEmail($email);
+        if ($user !== null) {
+            $latestToken = $this->passwordResetTokenRepository->findLatestActiveByUserId($user->id());
+            $cooldownSeconds = $latestToken !== null
+                ? $this->verificationCodeService->resendCooldownRemainingSeconds($latestToken->createdAt())
+                : 0;
+
+            if ($cooldownSeconds === 0) {
+                $code = $this->verificationCodeService->generateCode();
+                $codeHash = $this->verificationCodeService->hashCode($code);
+                $expiresAt = $this->verificationCodeService->expiresAt();
+
+                $mailSent = $this->mailService->sendPasswordResetCode(
+                    $user->email(),
+                    $user->username(),
+                    $code,
+                    $this->verificationCodeService->ttlMinutes(),
+                );
+
+                if ($mailSent) {
+                    $this->passwordResetTokenRepository->replaceForUser($user->id(), $codeHash, $expiresAt);
+                }
+            }
+        }
+
+        $this->setFlash(
+            'reset_info',
+            'If an account with that email exists, a 6-digit reset code has been sent. Please check your inbox.',
+        );
         $this->redirect('/reset-password');
     }
 
     public function resetPassword(): void
     {
         $this->redirectIfAuthenticated();
+        $this->ensureSession();
 
         $this->render('reset-password', [
             'pageTitle' => 'Ustawienie nowego hasła',
+            'flashMessage' => $this->pullFlash('reset_info'),
+            'old' => [
+                'email' => (string) ($_SESSION['password_reset_email'] ?? ''),
+            ],
         ]);
     }
 
@@ -555,10 +592,22 @@ final class SecurityController extends AppController
         }
 
         $this->redirectIfAuthenticated();
+        $this->ensureSession();
 
+        $sessionEmail = (string) ($_SESSION['password_reset_email'] ?? '');
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? $sessionEmail)));
+        $code = $this->verificationCodeService->normalizeCode((string) ($_POST['code'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
         $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
         $errors = [];
+
+        if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $errors[] = 'Please enter a valid email address (max 255 characters).';
+        }
+
+        if (!$this->verificationCodeService->isValidFormat($code)) {
+            $errors[] = 'Please enter a valid 6-digit reset code.';
+        }
 
         $passwordLength = mb_strlen($password);
         if ($passwordLength < self::MIN_PASSWORD_LENGTH) {
@@ -576,10 +625,53 @@ final class SecurityController extends AppController
             $this->render('reset-password', [
                 'pageTitle' => 'Ustawienie nowego hasła',
                 'errors' => $errors,
+                'old' => ['email' => $email],
             ]);
             return;
         }
 
+        $uniformError = 'Invalid or expired reset code. Please request a new one.';
+
+        $user = $this->userRepository->findByEmail($email);
+        $token = $user !== null
+            ? $this->passwordResetTokenRepository->findLatestActiveByUserId($user->id())
+            : null;
+
+        if (
+            $user === null
+            || $token === null
+            || $token->isUsed()
+            || $this->verificationCodeService->isExpired($token->expiresAt())
+            || !$this->verificationCodeService->hasAttemptsRemaining($token->attempts())
+        ) {
+            http_response_code(422);
+            $this->render('reset-password', [
+                'pageTitle' => 'Ustawienie nowego hasła',
+                'errors' => [$uniformError],
+                'old' => ['email' => $email],
+            ]);
+            return;
+        }
+
+        if (!$this->verificationCodeService->verifyHash($code, $token->codeHash())) {
+            $this->passwordResetTokenRepository->incrementAttempts($token->id());
+
+            http_response_code(422);
+            $this->render('reset-password', [
+                'pageTitle' => 'Ustawienie nowego hasła',
+                'errors' => [$uniformError],
+                'old' => ['email' => $email],
+            ]);
+            return;
+        }
+
+        $newPasswordHash = password_hash($password, PASSWORD_DEFAULT);
+        $this->passwordResetTokenRepository->completePasswordReset($token->id(), $user->id(), $newPasswordHash);
+
+        unset($_SESSION['password_reset_email']);
+        $this->loginRateLimiter->clear($this->getClientIp(), $user->email());
+
+        $this->setFlash('auth_success', 'Your password has been updated. You can now sign in with your new password.');
         $this->redirect('/login');
     }
 }
