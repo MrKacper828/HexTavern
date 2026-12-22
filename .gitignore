@@ -9,3 +9,5 @@ docker/data/
 public/uploads/avatars/*
 !public/uploads/avatars/.gitkeep
 *.local.md
+var/log/
+*.log
