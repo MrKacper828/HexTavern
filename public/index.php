@@ -9,10 +9,14 @@ use App\Controller\CharacterController;
 use App\Database;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
+use App\Repository\PasswordResetTokenRepository;
+use App\Repository\PendingRegistrationRepository;
 use App\Repository\UserRepository;
 use App\Routing;
 use App\Service\AvatarUploader;
 use App\Service\LoginRateLimiter;
+use App\Service\MailService;
+use App\Service\VerificationCodeService;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -84,10 +88,18 @@ $getConnection = static fn (): \PDO => Database::getInstance()->getConnection();
 
 $routing->registerControllerFactory(
     SecurityController::class,
-    static fn (): SecurityController => new SecurityController(
-        new UserRepository($getConnection()),
-        new LoginRateLimiter(),
-    ),
+    static function () use ($getConnection): SecurityController {
+        $connection = $getConnection();
+
+        return new SecurityController(
+            new UserRepository($connection),
+            new LoginRateLimiter(),
+            new PendingRegistrationRepository($connection),
+            new PasswordResetTokenRepository($connection),
+            new VerificationCodeService(),
+            new MailService(),
+        );
+    },
 );
 
 $routing->registerControllerFactory(
@@ -122,6 +134,9 @@ $routing->post('/login', SecurityController::class, 'loginPost');
 $routing->post('/logout', SecurityController::class, 'logoutPost');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'registerPost');
+$routing->get('/verify-email', SecurityController::class, 'verifyEmail');
+$routing->post('/verify-email', SecurityController::class, 'verifyEmailPost');
+$routing->post('/verify-email/resend', SecurityController::class, 'resendVerificationCodePost');
 $routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->post('/forgot-password', SecurityController::class, 'forgotPasswordPost');
 $routing->get('/reset-password', SecurityController::class, 'resetPassword');
