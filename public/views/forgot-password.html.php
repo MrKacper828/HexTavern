@@ -34,7 +34,7 @@ $navbarContent = ob_get_clean();
 
         <h1 class="tome-title">Dungeon Master Password Recovery</h1>
         <p class="tome-description">
-            Enter your account email and we'll send you a link to reset your password.
+            Enter your account email and we'll send you a 6-digit verification code to reset your password.
         </p>
 
         <?php if (!empty($errors)): ?>
@@ -59,16 +59,18 @@ $navbarContent = ob_get_clean();
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                         maxlength="255"
                         required
+                        autocomplete="email"
                     >
                 </div>
             </div>
 
             <button type="submit" class="tome-submit-btn">
                 <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
-                <span>Send Reset Link</span>
+                <span>Send Reset Code</span>
             </button>
 
             <div class="form-footer">
+                <p>Already have a code? <a href="/reset-password" class="register-link">Enter reset code</a></p>
                 <p>Remember your password? <a href="/login" class="register-link">Sign In</a></p>
             </div>
         </form>

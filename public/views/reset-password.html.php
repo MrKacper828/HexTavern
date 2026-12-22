@@ -35,8 +35,14 @@ $navbarContent = ob_get_clean();
 
         <h1 class="tome-title">Create New Password</h1>
         <p class="tome-description">
-            Enter your new password below to regain access to your account.
+            Enter your email, the 6-digit reset code from your inbox, and your new password.
         </p>
+
+        <?php if (!empty($flashMessage)): ?>
+            <div class="form-flash" role="status">
+                <p class="form-flash-item"><?= htmlspecialchars((string) $flashMessage, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
+        <?php endif; ?>
 
         <?php if (!empty($errors)): ?>
             <div class="form-errors" role="alert">
@@ -48,6 +54,43 @@ $navbarContent = ob_get_clean();
 
         <form id="reset-password-form" class="tome-form" method="post" action="/reset-password">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+
+            <div class="field-block">
+                <label for="email" class="field-label">Email</label>
+                <div class="field-input-wrap">
+                    <i class="fa-solid fa-scroll field-icon" aria-hidden="true"></i>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="your.email@gmail.com"
+                        value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        maxlength="255"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+            </div>
+
+            <div class="field-block">
+                <label for="code" class="field-label">Reset Code</label>
+                <div class="field-input-wrap">
+                    <i class="fa-solid fa-shield-halved field-icon" aria-hidden="true"></i>
+                    <input
+                        type="text"
+                        id="code"
+                        name="code"
+                        class="code-input"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        maxlength="6"
+                        pattern="[0-9]{6}"
+                        placeholder="000000"
+                        required
+                    >
+                </div>
+            </div>
+
             <div class="field-block">
                 <div class="field-label-row">
                     <label for="password" class="field-label">New Password</label>
@@ -66,6 +109,7 @@ $navbarContent = ob_get_clean();
                         minlength="8"
                         maxlength="128"
                         required
+                        autocomplete="new-password"
                     >
                     <button type="button" id="toggle-password" class="input-action-btn" aria-label="Show or hide password" aria-pressed="false">
                         <i class="fa-regular fa-eye"></i>
@@ -87,6 +131,7 @@ $navbarContent = ob_get_clean();
                         minlength="8"
                         maxlength="128"
                         required
+                        autocomplete="new-password"
                     >
                     <button type="button" id="toggle-password-confirm" class="input-action-btn" aria-label="Show or hide password" aria-pressed="false">
                         <i class="fa-regular fa-eye"></i>
@@ -98,6 +143,11 @@ $navbarContent = ob_get_clean();
                 <i class="fa-solid fa-key" aria-hidden="true"></i>
                 <span>Change Password</span>
             </button>
+
+            <div class="form-footer">
+                <p>Need a new code? <a href="/forgot-password" class="register-link">Request reset code</a></p>
+                <p><a href="/login" class="register-link">Back to Sign In</a></p>
+            </div>
         </form>
     </section>
 </main>
