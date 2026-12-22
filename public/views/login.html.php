@@ -44,6 +44,12 @@ $navbarContent = ob_get_clean();
             </div>
         <?php endif; ?>
 
+        <?php if (!empty($warningMessage)): ?>
+            <div class="form-warning" role="status">
+                <p class="form-warning-item"><?= htmlspecialchars((string) $warningMessage, ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($errors)): ?>
             <div class="form-errors" role="alert">
                 <?php foreach ($errors as $error): ?>
