@@ -8,7 +8,7 @@ Strona oferuje darmowe tworzenie lobby do sesji online w gry TTRPG (Tabletop Rol
 |---|---|
 | Strona startowa | Wybór ścieżki gracza lub Dungeon Mastera (DM). |
 | Dołączanie do lobby | Gracze dołączają prawdziwym kodem pokoju z bazy (`HEX-XXXXXX`) i nickiem bez zakładania konta. |
-| Konto DM-a i bezpieczeństwo | Rejestracja i logowanie oparte na PostgreSQL (`password_hash`/`password_verify`), odzyskiwanie hasła, bezpieczne ciasteczko sesyjne (`HttpOnly`, `SameSite=Lax`, `use_strict_mode`), ochrona CSRF (`csrf_token` / `X-CSRF-Token`) oraz RBAC z kontrolą własności zasobów i widokiem `403`. |
+| Konto DM-a i bezpieczeństwo | Rejestracja z weryfikacją 6-cyfrowym kodem z maila, logowanie na PostgreSQL, prawdziwy reset hasła 6-cyfrowym kodem, bezpieczne ciasteczko sesyjne, CSRF oraz RBAC z kontrolą własności i widokiem `403`. |
 | Sesja i interfejs | Rozróżnienie ról (`admin` / `dm` / `guest`) w menu użytkownika oraz przełącznik motywu (ciemny / jasny). |
 | Menedżer kampanii | Lista kampanii z PostgreSQL izolowana per DM (pełny podgląd z etykietą właściciela dla `admin`), formularz tworzenia kampanii (`Forge New Campaign`) z generowaniem unikalnych kodów `HEX-XXXXXX`, data ostatniej rozgrywki i kopiowanie kodu pokoju. |
 | Stół do rozgrywki | Widok sesji z listą graczy z bazy, rzutami kośćmi, notatkami DM-a oraz pływającym oknem karty postaci. |
@@ -18,7 +18,7 @@ Strona oferuje darmowe tworzenie lobby do sesji online w gry TTRPG (Tabletop Rol
 
 | Warstwa | Technologie |
 |---|---|
-| Backend | PHP 8.3 (własne MVC, Composer PSR-4) |
+| Backend | PHP 8.3 (własne MVC, Composer PSR-4, PHPMailer) |
 | Frontend | HTML, CSS, Vanilla JS |
 | Serwer HTTP | Nginx |
 | Baza danych | PostgreSQL 16, PDO |
@@ -68,17 +68,36 @@ Adresy lokalne (domyślne porty):
 
 ## Baza danych
 
-- **Inicjalizacja:** skrypty startowe w `docker/db/init/` (`001_create_users.sql`, `002_create_campaigns.sql`, `003_seed_demo.sql`, `004_create_characters.sql`, `005_seed_characters.sql`) wykonują się automatycznie przy pierwszym starcie, gdy wolumen `pg-data` jest pusty. Tabela `users` posiada unikalne indeksy `LOWER(email)` i `LOWER(username)`, a `003_seed_demo.sql` zasila bazę kontami demo z hashami `PASSWORD_BCRYPT`. Lokalny reset bazy od zera (uwaga: usuwa dane wolumenu): `docker compose down -v && docker compose up --build -d`.
-- **Schemat kart postaci (3NF):** 4 relacyjne tabele (`characters`, `character_weapons`, `character_features`, `character_spells`) powiązane kluczami obcymi `ON DELETE CASCADE`, obsługiwane transakcyjnie przez `src/Repository/CharacterRepository.php`.
+- **Inicjalizacja:** skrypty startowe w `docker/db/init/` (`001_create_users.sql`, `002_create_campaigns.sql`, `003_seed_demo.sql`, `004_create_characters.sql`, `005_seed_characters.sql`, `006_create_auth_verification_tables.sql`) wykonują się automatycznie przy pierwszym starcie, gdy wolumen `pg-data` jest pusty. Tabela `users` posiada unikalne indeksy `LOWER(email)` i `LOWER(username)`, a `003_seed_demo.sql` zasila bazę kontami demo z hashami `PASSWORD_BCRYPT`.
+- **Aktualizacja istniejącej bazy:** nowe skrypty SQL na działającym wolumenie `pg-data` można zaaplikować bez utraty danych poleceniem `Get-Content -Raw 'docker/db/init/006_create_auth_verification_tables.sql' | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` (w bash: `docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < docker/db/init/006_create_auth_verification_tables.sql`). Lokalny reset bazy od zera (uwaga: usuwa dane wolumenu): `docker compose down -v && docker compose up --build -d`.
+- **Schemat kart postaci (3NF) i weryfikacji:** 4 relacyjne tabele kart (`characters`, `character_weapons`, `character_features`, `character_spells`) powiązane kluczami obcymi `ON DELETE CASCADE` (transakcje w `CharacterRepository.php`) oraz 2 tabele weryfikacyjne (`pending_registrations` z `UNIQUE (LOWER(email))` oraz `password_reset_tokens` z `ON DELETE CASCADE` na `users`).
 - **Połączenie w PHP:** singleton `src/Database.php` (`App\Database`) udostępnia współdzielone połączenie PDO konfigurowane przez zmienne środowiskowe z `.env`, a bazowa klasa `src/Repository/Repository.php` przyjmuje opcjonalne `PDO` w konstruktorze.
 - **Podgląd w pgAdmin:** `http://localhost:5050` — serwer z hostem `db`, portem `5432` oraz danymi `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` z `.env`.
 
+## Poczta SMTP (Mailpit) i zadanie CRON
+
+- **Konfiguracja SMTP:** zmienne `APP_URL`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM` oraz `MAIL_FROM_NAME` znajdują się w `.env.example`. W `docker-compose.yaml` mają one domyślne wartości pod lokalnego Mailpita (`mailpit:1025`, `MAIL_ENCRYPTION=none`), więc poczta działa lokalnie bez dodatkowej edycji `.env`.
+- **Podgląd wysłanych maili:** `http://localhost:8025` (kody weryfikacyjne rejestracji, maile powitalne oraz kody resetu hasła). Awaria Mailpit jest obsługiwana łagodnie — szczegóły SMTP trafiają wyłącznie do `error_log()`, a użytkownik dostaje bezpieczny komunikat.
+- **Sprzątanie wygasłych i zużytych kodów (CRON):** idempotentny skrypt CLI `bin/cleanup-expired-tokens.php` usuwa wygasłe wpisy z `pending_registrations` oraz wygasłe/zużyte wpisy z `password_reset_tokens`, dopisując timestamp UTC i liczbę usuniętych wierszy do ignorowanego przez Git pliku `var/log/cleanup-expired-tokens.log`.
+- **Ręczne uruchomienie testowe:**
+
+```bash
+docker compose exec -T php php bin/cleanup-expired-tokens.php
+```
+
+- **Przykładowy wpis `crontab` (co 15 minut):**
+
+```cron
+*/15 * * * * docker compose -f /sciezka/do/HexTavern/docker-compose.yaml exec -T php php bin/cleanup-expired-tokens.php
+```
+
 ## Struktura projektu
 
-- `public/` — punkt wejścia (`index.php`), widoki (`views/`, w tym `campaign-create.html.php` i `forbidden.html.php`), style (`css/`), skrypty (`js/`) oraz katalog wgrywanych portretów (`uploads/avatars/`).
-- `src/` — router (`Routing.php`), połączenie PDO (`Database.php`), warstwa modeli DAO (`Model/`: `User`, `Campaign`, `Character`, `CharacterWeapon`, `CharacterFeature`, `CharacterSpell`), repozytoria (`Repository/`: `UserRepository`, `CampaignRepository`, `CharacterRepository`), serwisy (`Service/`, m.in. `AvatarUploader`) oraz kontrolery (`controllers/`).
+- `bin/` — skrypty CLI (m.in. `cleanup-expired-tokens.php` dla CRON-a).
+- `public/` — punkt wejścia (`index.php`), widoki (`views/`, w tym `verify-email.html.php`, `campaign-create.html.php`, `forbidden.html.php`, `not-found.html.php`, `server-error.html.php`), style (`css/`), skrypty (`js/`) oraz katalog wgrywanych portretów (`uploads/avatars/`).
+- `src/` — router (`Routing.php`), połączenie PDO (`Database.php`), modele DAO (`Model/`: `User`, `Campaign`, `Character`, `CharacterWeapon`, `CharacterFeature`, `CharacterSpell`, `PendingRegistration`, `PasswordResetToken`), repozytoria (`Repository/`: `UserRepository`, `CampaignRepository`, `CharacterRepository`, `PendingRegistrationRepository`, `PasswordResetTokenRepository`), serwisy (`Service/`: `AvatarUploader`, `LoginRateLimiter`, `MailService`, `VerificationCodeService`) oraz kontrolery (`controllers/`).
 - `docker/` — konfiguracja obrazów Nginx, PHP-FPM i PostgreSQL oraz startowe skrypty SQL (`db/init/`).
-- `docker-compose.yaml`, `.env.example`, `composer.json` — definicje usług kontenerowych, szablon zmiennych środowiskowych oraz autoloading PSR-4.
+- `docker-compose.yaml`, `.env.example`, `composer.json` — definicje usług kontenerowych, szablon zmiennych środowiskowych oraz zależności/autoloading PSR-4.
 
 ## Zasady developmentu
 
