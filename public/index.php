@@ -167,6 +167,7 @@ $routing->post('/campaigns/create', CampaignController::class, 'store');
 $routing->get('/campaigns/join', CampaignController::class, 'join');
 $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');
+$routing->get('/campaigns/{id}/state', GameTableController::class, 'tableState');
 $routing->get('/campaigns/{id}/rolls', GameTableController::class, 'listRolls');
 $routing->post('/campaigns/{id}/rolls', GameTableController::class, 'storeRoll');
 $routing->delete('/campaigns/{id}/rolls', GameTableController::class, 'clearRolls');

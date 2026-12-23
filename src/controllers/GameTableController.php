@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Campaign;
+use App\Model\Character;
 use App\Model\DiceRoll;
 use App\Model\DmNote;
 use App\Repository\CampaignRepository;
@@ -33,6 +34,52 @@ final class GameTableController extends AppController
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
         $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();
+    }
+
+    public function tableState(int $id): void
+    {
+        $this->requireAuthenticated(true);
+
+        $campaign = $this->findAuthorizedCampaign($id, false);
+        if ($campaign === null) {
+            return;
+        }
+
+        $isGuest = $this->getUserRole() === 'guest';
+        $guestCharacterId = $isGuest ? $this->resolveGuestCharacterId($id) : null;
+
+        $characters = $this->getCharacterRepository()->findByCampaignId($id);
+        $players = array_map(
+            function (Character $player) use ($isGuest, $guestCharacterId): array {
+                $numericId = $player->id();
+                $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericId === $guestCharacterId;
+                $avatarPath = trim((string) ($player->avatarPath() ?? ''));
+
+                return [
+                    'id' => $numericId,
+                    'name' => $player->name() !== '' ? $player->name() : 'Unnamed Adventurer',
+                    'subtitle' => $this->formatPlayerSubtitle($player),
+                    'avatar_path' => $avatarPath !== '' ? $avatarPath : null,
+                    'defense' => $player->defense(),
+                    'hp_current' => $player->hpCurrent(),
+                    'hp_max' => max(1, $player->hpMax()),
+                    'is_own_character' => $isOwnCharacter,
+                    'can_edit' => !$isGuest || $isOwnCharacter,
+                ];
+            },
+            $characters,
+        );
+
+        $rolls = $this->diceRollRepository->findRecentByCampaignId($id, self::RECENT_ROLLS_LIMIT);
+
+        $this->jsonResponse([
+            'ok' => true,
+            'players' => $players,
+            'rolls' => array_map(
+                static fn (DiceRoll $roll): array => $roll->toApiArray(),
+                $rolls,
+            ),
+        ]);
     }
 
     public function listRolls(int $id): void

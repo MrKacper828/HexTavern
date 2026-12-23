@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Campaign;
+use App\Model\Character;
 use App\Repository\CharacterRepository;
 
 abstract class AppController
@@ -48,6 +49,7 @@ abstract class AppController
             'guestCampaignId' => $guestCampaignId,
             'csrfToken' => $this->csrfToken(),
             'isAdmin' => $this->isAdmin(),
+            'assetUrl' => fn (string $path): string => $this->assetUrl($path),
         ];
 
         extract(array_merge($globalVariables, $variables), EXTR_SKIP);
@@ -57,6 +59,34 @@ abstract class AppController
         $content = (string) ob_get_clean();
 
         require $layoutPath;
+    }
+
+    protected function formatPlayerSubtitle(Character $character): string
+    {
+        $primaryLabel = $character->primaryPath() !== ''
+            ? $character->primaryPath()
+            : trim($character->ancestry());
+
+        $label = $primaryLabel !== '' ? $primaryLabel : 'Adventurer';
+
+        return $label . ' Lvl ' . $character->level();
+    }
+
+    protected function assetUrl(string $path): string
+    {
+        if (!str_starts_with($path, '/') || str_contains($path, '?') || str_contains($path, '..')) {
+            return $path;
+        }
+
+        $fullPath = dirname(__DIR__, 2) . '/public' . $path;
+        if (is_file($fullPath)) {
+            $mtime = filemtime($fullPath);
+            if ($mtime !== false) {
+                return $path . '?v=' . (string) $mtime;
+            }
+        }
+
+        return $path;
     }
 
     protected function isHttpsRequest(): bool

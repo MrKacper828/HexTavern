@@ -338,17 +338,6 @@ final class CampaignController extends AppController
         return $timestamp->format('d M Y');
     }
 
-    private function formatPlayerSubtitle(Character $character): string
-    {
-        $primaryLabel = $character->primaryPath() !== ''
-            ? $character->primaryPath()
-            : trim($character->ancestry());
-
-        $label = $primaryLabel !== '' ? $primaryLabel : 'Adventurer';
-
-        return $label . ' Lvl ' . $character->level();
-    }
-
     private function getDiceTypes(): array
     {
         return [
