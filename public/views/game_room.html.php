@@ -268,14 +268,16 @@ $navbarContent = ob_get_clean();
                                 id="dice-modifier"
                                 class="modifier-input"
                                 type="number"
-                                value="4"
+                                value="0"
+                                min="-999"
+                                max="999"
                                 step="1"
                             >
                         </div>
 
                         <div class="formula-readout">
                             <span class="formula-label">Formula</span>
-                            <code id="dice-formula-value" class="formula-value">1d20 + 4</code>
+                            <code id="dice-formula-value" class="formula-value">1d20</code>
                         </div>
 
                         <button type="button" id="roll-tray-btn" class="roll-tray-btn">
@@ -292,15 +294,30 @@ $navbarContent = ob_get_clean();
                             <span>Dice Roll Log</span>
                         </h2>
 
-                        <?php if (!$isGuest): ?>
-                            <button type="button" id="clear-log-btn" class="clear-log-btn">
-                                <span>Clear Logs</span>
-                                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                        <div class="roll-log-actions">
+                            <button
+                                type="button"
+                                id="refresh-log-btn"
+                                class="refresh-log-btn"
+                                aria-label="Refresh dice roll log"
+                                title="Refresh dice roll log"
+                            >
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                                <span>Refresh</span>
                             </button>
-                        <?php endif; ?>
+
+                            <?php if (!$isGuest): ?>
+                                <button type="button" id="clear-log-btn" class="clear-log-btn">
+                                    <span>Clear Logs</span>
+                                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                                </button>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
-                    <ol id="roll-log-list" class="roll-log-list">
+                    <div id="roll-log-error" class="roll-log-error" role="alert" hidden></div>
+
+                    <ol id="roll-log-list" class="roll-log-list"<?= $rollLog === [] ? ' hidden' : '' ?>>
                         <?php foreach ($rollLog as $entry): ?>
                             <?php
                             $roller = htmlspecialchars((string) $entry['roller'], ENT_QUOTES, 'UTF-8');
@@ -352,7 +369,7 @@ $navbarContent = ob_get_clean();
                         <?php endforeach; ?>
                     </ol>
 
-                    <div id="roll-log-empty" class="roll-log-empty" hidden>
+                    <div id="roll-log-empty" class="roll-log-empty"<?= $rollLog !== [] ? ' hidden' : '' ?>>
                         <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
                         <p>No rolls recorded yet. Select dice above and roll the tray.</p>
                     </div>
@@ -419,7 +436,7 @@ $navbarContent = ob_get_clean();
                     aria-selected="<?= $isActiveTab ? 'true' : 'false' ?>"
                     aria-controls="dm-notes-textarea"
                     data-note-tab="<?= $tabKey ?>"
-                    data-default-note="<?= $defaultContent ?>"
+                    data-note-content="<?= $defaultContent ?>"
                 ><?= $tabLabel ?></button>
             <?php endforeach; ?>
         </div>
@@ -429,6 +446,7 @@ $navbarContent = ob_get_clean();
             <textarea
                 id="dm-notes-textarea"
                 class="dm-notes-textarea"
+                maxlength="20000"
                 placeholder="Write private story notes, encounters, loot, or reminders..."
             ><?= $initialNoteText ?></textarea>
         </div>

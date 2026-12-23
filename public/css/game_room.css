@@ -753,6 +753,14 @@
     padding: 1.25rem 1.375rem;
 }
 
+.roll-log-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.refresh-log-btn,
 .clear-log-btn {
     display: inline-flex;
     align-items: center;
@@ -767,13 +775,40 @@
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
-    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
 }
 
-.clear-log-btn:hover {
+.refresh-log-btn:hover:not(:disabled) {
+    border-color: var(--color-brand);
+    background: rgba(255, 158, 44, 0.16);
+    color: var(--color-brand);
+}
+
+.clear-log-btn:hover:not(:disabled) {
     border-color: rgba(240, 80, 80, 0.6);
     background: rgba(180, 40, 40, 0.2);
     color: #ff9999;
+}
+
+.refresh-log-btn:disabled,
+.clear-log-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.roll-log-error {
+    margin: 0 0 0.875rem;
+    padding: 0.65rem 0.875rem;
+    border-radius: 0.4375rem;
+    background: rgba(180, 40, 40, 0.18);
+    border: 0.0625rem solid rgba(240, 80, 80, 0.5);
+    color: #ffb3b3;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.roll-log-error[hidden] {
+    display: none;
 }
 
 .roll-log-list {
@@ -1187,6 +1222,10 @@
     color: var(--color-brand);
 }
 
+.dm-notes-status.is-error {
+    color: #ff9999;
+}
+
 /* Motyw jasny */
 [data-theme="light"] .table-chamber {
     background: radial-gradient(
@@ -1232,6 +1271,7 @@
 [data-theme="light"] .room-code-pill,
 [data-theme="light"] .active-count-badge,
 [data-theme="light"] .reset-dice-btn,
+[data-theme="light"] .refresh-log-btn,
 [data-theme="light"] .clear-log-btn,
 [data-theme="light"] .modifier-input,
 [data-theme="light"] .formula-value,
@@ -1396,10 +1436,22 @@
     color: var(--color-parchment-text);
 }
 
-[data-theme="light"] .clear-log-btn:hover {
+[data-theme="light"] .refresh-log-btn:hover:not(:disabled) {
+    background: rgba(255, 158, 44, 0.22);
+    border-color: #9e4b00;
+    color: #8c4200;
+}
+
+[data-theme="light"] .clear-log-btn:hover:not(:disabled) {
     background: rgba(180, 35, 35, 0.14);
     border-color: rgba(168, 28, 28, 0.5);
     color: #9e1c1c;
+}
+
+[data-theme="light"] .roll-log-error {
+    background: rgba(168, 28, 28, 0.1);
+    border-color: rgba(168, 28, 28, 0.45);
+    color: #7a1111;
 }
 
 [data-theme="light"] .roll-log-list {
@@ -1498,6 +1550,10 @@
 
 [data-theme="light"] .dm-notes-status.is-saving {
     color: #9e4b00;
+}
+
+[data-theme="light"] .dm-notes-status.is-error {
+    color: #9e1c1c;
 }
 
 /* Pływająca skrócona karta postaci nad stołem gry */
@@ -2103,7 +2159,8 @@
         padding: 1.25rem 1rem 2.5rem;
     }
 
-    .players-panel .panel-header {
+    .players-panel .panel-header,
+    .roll-log-panel .panel-header {
         flex-wrap: wrap;
     }
 
