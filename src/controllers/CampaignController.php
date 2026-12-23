@@ -6,8 +6,11 @@ namespace App\Controller;
 
 use App\Model\Campaign;
 use App\Model\Character;
+use App\Model\DiceRoll;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
+use App\Repository\DiceRollRepository;
+use App\Repository\DmNoteRepository;
 use DateTimeImmutable;
 use PDOException;
 use RuntimeException;
@@ -19,13 +22,19 @@ final class CampaignController extends AppController
     private const MAX_GUEST_USERNAME_LENGTH = 50;
 
     private CampaignRepository $campaignRepository;
+    private DiceRollRepository $diceRollRepository;
+    private DmNoteRepository $dmNoteRepository;
 
     public function __construct(
         ?CampaignRepository $campaignRepository = null,
         ?CharacterRepository $characterRepository = null,
+        ?DiceRollRepository $diceRollRepository = null,
+        ?DmNoteRepository $dmNoteRepository = null,
     ) {
         parent::__construct($characterRepository ?? new CharacterRepository());
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
+        $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
+        $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();
     }
 
     public function index(): void
@@ -174,6 +183,20 @@ final class CampaignController extends AppController
             $playerSubtitles[$player->id()] = $this->formatPlayerSubtitle($player);
         }
 
+        $rollLog = array_map(
+            static fn (DiceRoll $roll): array => [
+                'roller' => $roll->rollerName(),
+                'formula' => $roll->formula(),
+                'time' => $roll->formattedTime(),
+                'groups' => $roll->groups(),
+                'modifier' => $roll->formattedModifier(),
+                'total' => $roll->total(),
+            ],
+            $this->diceRollRepository->findRecentByCampaignId($id, 50),
+        );
+
+        $dmNotes = $isGuest ? [] : $this->dmNoteRepository->findContentMapByCampaignId($id);
+
         $this->render('game_room', [
             'pageTitle' => 'Table Session',
             'campaignId' => $id,
@@ -183,8 +206,8 @@ final class CampaignController extends AppController
             'playerSubtitles' => $playerSubtitles,
             'guestCharacterId' => $guestCharacterId,
             'diceTypes' => $this->getDiceTypes(),
-            'rollLog' => $this->getPlaceholderRollLog(),
-            'dmNotes' => $isGuest ? [] : $this->getDefaultDmNotes(),
+            'rollLog' => $rollLog,
+            'dmNotes' => $dmNotes,
         ]);
     }
 
@@ -312,7 +335,7 @@ final class CampaignController extends AppController
             return 'Not played yet';
         }
 
-        return $timestamp->format('d M Y, H:i');
+        return $timestamp->format('d M Y');
     }
 
     private function formatPlayerSubtitle(Character $character): string
@@ -336,59 +359,6 @@ final class CampaignController extends AppController
             ['key' => 'd12', 'label' => 'D12', 'sides' => 12, 'qty' => 0],
             ['key' => 'd20', 'label' => 'D20', 'sides' => 20, 'qty' => 1],
             ['key' => 'd100', 'label' => 'D100', 'sides' => 100, 'qty' => 0],
-        ];
-    }
-
-    /**
-     * Tymczasowe wpisy logu rzutów kośćmi do czasu podpięcia zapisu w bazie danych.
-     */
-    private function getPlaceholderRollLog(): array
-    {
-        return [
-            [
-                'roller' => 'Brokk (Barbarian)',
-                'formula' => '1d20 + 2d6 + 3',
-                'time' => '20:17',
-                'groups' => [
-                    ['type' => 'D20', 'values' => [15], 'summary' => '1d20: 15'],
-                    ['type' => 'D6', 'values' => [4, 6], 'summary' => '2d6: 10'],
-                ],
-                'modifier' => '+ 3',
-                'total' => 28,
-            ],
-            [
-                'roller' => 'Lyra Nightshade (Rogue)',
-                'formula' => '1d20 - 2',
-                'time' => '20:15',
-                'groups' => [
-                    ['type' => 'D20', 'values' => [11], 'summary' => '1d20: 11'],
-                ],
-                'modifier' => '- 2',
-                'total' => 9,
-            ],
-            [
-                'roller' => 'Rosie Proudfoot (Cleric)',
-                'formula' => '3d8 + 4',
-                'time' => '20:12',
-                'groups' => [
-                    ['type' => 'D8', 'values' => [5, 7, 3], 'summary' => '3d8: 15'],
-                ],
-                'modifier' => '+ 4',
-                'total' => 19,
-            ],
-        ];
-    }
-
-    /**
-     * Domyślne notatki Mistrza Gry podzielone na 4 zakładki tematyczne.
-     */
-    private function getDefaultDmNotes(): array
-    {
-        return [
-            'story' => "SESSION STORY:\n- Party arrived at the Sunken Citadel gates at dusk\n- Tavern keeper owes a secret debt to the thieves' guild\n- Next lead: flooded archives beneath the bell tower",
-            'encounters' => "CELLAR AMBUSH (ROUND 3):\n- Iron door unlocked\n- Secret DC: Perception 14 finds hidden crawlspace\n- Trap: Glyph of Frost on alcove urn\n- Brokk has barbarian rage active (2/3)",
-            'loot' => "LOOT & REWARDS:\n- 140 GP in stamped silver ingots\n- Potion of Greater Healing (4d4 + 4)\n- Tarnished Signet Ring (25 GP or quest hook)",
-            'notes' => "MISC DM NOTES:\n- Arcana DC 15: identify rune seal on vault door\n- Investigation DC 13: false bottom in alchemist chest\n- Check player passive perception before next corridor",
         ];
     }
 }
