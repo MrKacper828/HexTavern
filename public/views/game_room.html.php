@@ -124,14 +124,13 @@ $navbarContent = ob_get_clean();
                             <i class="fa-solid fa-users" aria-hidden="true"></i>
                             <span>Connected Players</span>
                         </h2>
-                        <span class="active-count-badge"><?= count($players) ?> Active</span>
+                        <span id="players-active-count" class="active-count-badge"><?= count($players) ?> Active</span>
                     </div>
 
-                    <?php if ($players === []): ?>
-                        <p class="players-empty">No character scrolls in this campaign yet.</p>
-                    <?php else: ?>
-                        <ul class="players-list">
-                            <?php foreach ($players as $player): ?>
+                    <p id="players-empty" class="players-empty"<?= $players !== [] ? ' hidden' : '' ?>>No character scrolls in this campaign yet.</p>
+
+                    <ul id="players-list" class="players-list"<?= $players === [] ? ' hidden' : '' ?>>
+                        <?php foreach ($players as $player): ?>
                                 <?php
                                 $numericPlayerId = $player->id();
                                 $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericPlayerId === $guestCharacterId;
@@ -197,9 +196,8 @@ $navbarContent = ob_get_clean();
                                         </div>
                                     </button>
                                 </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
+                        <?php endforeach; ?>
+                    </ul>
                 </section>
             </aside>
 

@@ -339,6 +339,11 @@
     gap: 0.75rem;
 }
 
+.players-list[hidden],
+.players-empty[hidden] {
+    display: none;
+}
+
 .player-card {
     width: 100%;
     display: flex;

@@ -10,6 +10,9 @@
     const rollLogError = document.getElementById('roll-log-error');
     const refreshLogBtn = document.getElementById('refresh-log-btn');
     const clearLogBtn = document.getElementById('clear-log-btn');
+    const playersListEl = document.getElementById('players-list');
+    const playersEmptyEl = document.getElementById('players-empty');
+    const playersCountEl = document.getElementById('players-active-count');
     const feedback = document.getElementById('table-feedback');
     const copyButton = document.querySelector('[data-copy-code]');
 
@@ -17,11 +20,13 @@
     const MAX_DICE_PER_TYPE = 20;
     const MIN_MODIFIER = -999;
     const MAX_MODIFIER = 999;
-    const ROLL_POLL_INTERVAL_MS = 15000;
+    const TABLE_SYNC_INTERVAL_MS = 5000;
 
     let isRolling = false;
     let isClearing = false;
     let isRefreshing = false;
+    let lastPlayersSignature = null;
+    let lastRollsSignature = null;
 
     function announce(message) {
         if (feedback) {
@@ -313,10 +318,164 @@
         rollLogEmpty.hidden = hasEntries;
     }
 
+    function createPlayerItemElement(player) {
+        const item = document.createElement('li');
+        item.className = 'player-item';
+
+        const playerId = String(player.id ?? '');
+        const playerName = (typeof player.name === 'string' && player.name.trim() !== '')
+            ? player.name
+            : 'Unnamed Adventurer';
+        const playerSubtitle = (typeof player.subtitle === 'string' && player.subtitle.trim() !== '')
+            ? player.subtitle
+            : 'Adventurer';
+        const avatarPath = (typeof player.avatar_path === 'string' && player.avatar_path.trim() !== '')
+            ? player.avatar_path.trim()
+            : '';
+        const isOwnCharacter = Boolean(player.is_own_character);
+        const canEdit = Boolean(player.can_edit);
+        const defense = Number(player.defense ?? 10);
+        const hpMax = Math.max(1, Number(player.hp_max) || 1);
+        const hpCurrent = Math.max(0, Number(player.hp_current) || 0);
+
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = isOwnCharacter ? 'player-card is-own-character' : 'player-card';
+        cardBtn.setAttribute('data-character-id', playerId);
+        cardBtn.setAttribute('data-character-name', playerName);
+        cardBtn.setAttribute('data-can-edit', canEdit ? 'true' : 'false');
+
+        const top = document.createElement('div');
+        top.className = 'player-card-top';
+
+        const identity = document.createElement('div');
+        identity.className = 'player-identity';
+
+        const avatarWrap = document.createElement('div');
+        if (avatarPath !== '') {
+            avatarWrap.className = 'player-avatar';
+            const img = document.createElement('img');
+            img.src = avatarPath;
+            img.alt = `Portrait of ${playerName}`;
+            avatarWrap.appendChild(img);
+        } else {
+            avatarWrap.className = 'player-avatar player-avatar-placeholder';
+            avatarWrap.setAttribute('aria-hidden', 'true');
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-user';
+            avatarWrap.appendChild(icon);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'player-meta';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'player-name-row';
+
+        const nameHeading = document.createElement('h3');
+        nameHeading.className = 'player-name';
+        nameHeading.textContent = playerName;
+        nameRow.appendChild(nameHeading);
+
+        if (isOwnCharacter) {
+            const youBadge = document.createElement('span');
+            youBadge.className = 'player-you-badge';
+            youBadge.textContent = 'You';
+            nameRow.appendChild(youBadge);
+        }
+
+        const subtitleEl = document.createElement('p');
+        subtitleEl.className = 'player-class';
+        subtitleEl.textContent = playerSubtitle;
+
+        meta.append(nameRow, subtitleEl);
+        identity.append(avatarWrap, meta);
+
+        const acWrap = document.createElement('div');
+        acWrap.className = 'player-ac';
+
+        const acLabel = document.createElement('span');
+        acLabel.className = 'ac-label';
+        acLabel.textContent = 'DEF';
+
+        const acValue = document.createElement('strong');
+        acValue.className = 'ac-value';
+        acValue.textContent = String(defense);
+
+        acWrap.append(acLabel, acValue);
+        top.append(identity, acWrap);
+
+        const hpBlock = document.createElement('div');
+        hpBlock.className = 'player-hp-block';
+
+        const hpRow = document.createElement('div');
+        hpRow.className = 'player-hp-row';
+
+        const hpLabel = document.createElement('span');
+        hpLabel.className = 'hp-label';
+        hpLabel.textContent = 'HP';
+
+        const hpNumbers = document.createElement('span');
+        hpNumbers.className = 'hp-numbers';
+        const hpStrong = document.createElement('strong');
+        hpStrong.textContent = String(hpCurrent);
+        hpNumbers.append(hpStrong, document.createTextNode(` / ${hpMax}`));
+
+        hpRow.append(hpLabel, hpNumbers);
+
+        const hpProgress = document.createElement('progress');
+        hpProgress.className = 'hp-bar';
+        hpProgress.value = hpCurrent;
+        hpProgress.max = hpMax;
+        hpProgress.setAttribute('aria-label', `Hit points for ${playerName}: ${hpCurrent} of ${hpMax}`);
+
+        hpBlock.append(hpRow, hpProgress);
+        cardBtn.append(top, hpBlock);
+        item.appendChild(cardBtn);
+
+        return item;
+    }
+
+    function renderPlayers(players) {
+        if (!playersListEl) {
+            return;
+        }
+
+        const nextSignature = JSON.stringify(players);
+        if (nextSignature === lastPlayersSignature) {
+            return;
+        }
+
+        lastPlayersSignature = nextSignature;
+
+        if (playersCountEl) {
+            playersCountEl.textContent = `${players.length} Active`;
+        }
+
+        const hasPlayers = players.length > 0;
+        const fragment = document.createDocumentFragment();
+        players.forEach((player) => {
+            fragment.appendChild(createPlayerItemElement(player));
+        });
+
+        playersListEl.replaceChildren(fragment);
+        playersListEl.hidden = !hasPlayers;
+        if (playersEmptyEl) {
+            playersEmptyEl.hidden = hasPlayers;
+        }
+    }
+
     function renderRollLog(rolls) {
         if (!rollLogList) {
             return;
         }
+
+        const nextSignature = JSON.stringify(rolls);
+        if (nextSignature === lastRollsSignature) {
+            return;
+        }
+
+        lastRollsSignature = nextSignature;
 
         const fragment = document.createDocumentFragment();
         rolls.forEach((entry) => {
@@ -378,6 +537,7 @@
             }
 
             const entryElement = createRollEntryElement(data.roll);
+            lastRollsSignature = null;
             rollLogList.prepend(entryElement);
             rollLogList.scrollTop = 0;
             syncLogVisibility();
@@ -392,9 +552,9 @@
         }
     }
 
-    async function refreshRollLog(options = {}) {
+    async function syncTableState(options = {}) {
         const silent = Boolean(options.silent);
-        if (!rollLogList || !campaignId || isRefreshing) {
+        if (!campaignId || isRefreshing) {
             return;
         }
 
@@ -405,7 +565,7 @@
 
         try {
             const response = await fetch(
-                `/campaigns/${encodeURIComponent(campaignId)}/rolls`,
+                `/campaigns/${encodeURIComponent(campaignId)}/state`,
                 {
                     headers: {
                         Accept: 'application/json',
@@ -421,25 +581,31 @@
                 data = null;
             }
 
-            if (!response.ok || !data || data.ok !== true || !Array.isArray(data.rolls)) {
+            if (!response.ok || !data || data.ok !== true) {
                 if (!silent) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
-                        : 'Could not refresh dice roll log.';
+                        : 'Could not refresh table state.';
                     setRollError(errMsg);
                     announce(errMsg);
                 }
                 return;
             }
 
-            renderRollLog(data.rolls);
+            if (Array.isArray(data.players)) {
+                renderPlayers(data.players);
+            }
+            if (Array.isArray(data.rolls)) {
+                renderRollLog(data.rolls);
+            }
+
             if (!silent) {
                 setRollError('');
-                announce('Dice roll log refreshed.');
+                announce('Game table refreshed.');
             }
         } catch (networkError) {
             if (!silent) {
-                const errMsg = 'Network error while refreshing dice roll log.';
+                const errMsg = 'Network error while refreshing game table.';
                 setRollError(errMsg);
                 announce(errMsg);
             }
@@ -475,6 +641,7 @@
             );
 
             if (response.status === 204 || response.ok) {
+                lastRollsSignature = null;
                 rollLogList.replaceChildren();
                 syncLogVisibility();
                 setRollError('');
@@ -799,7 +966,7 @@
 
     if (refreshLogBtn) {
         refreshLogBtn.addEventListener('click', () => {
-            refreshRollLog({ silent: false });
+            syncTableState({ silent: false });
         });
     }
 
@@ -807,12 +974,18 @@
         clearLogBtn.addEventListener('click', handleClearLogs);
     }
 
-    if (rollLogList && campaignId) {
+    if (campaignId && (rollLogList || playersListEl)) {
         window.setInterval(() => {
             if (!document.hidden && !isRolling && !isClearing && !isRefreshing) {
-                refreshRollLog({ silent: true });
+                syncTableState({ silent: true });
             }
-        }, ROLL_POLL_INTERVAL_MS);
+        }, TABLE_SYNC_INTERVAL_MS);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && !isRolling && !isClearing && !isRefreshing) {
+                syncTableState({ silent: true });
+            }
+        });
     }
 
     function initQuickCharacterOverlay() {
@@ -1339,6 +1512,7 @@
         }
 
         function syncPlayerCardInTable(character) {
+            lastPlayersSignature = null;
             const card = playersPanel.querySelector(`.player-card[data-character-id="${character.id}"]`);
             if (!card) {
                 return;
