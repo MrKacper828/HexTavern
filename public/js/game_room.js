@@ -7,11 +7,27 @@
     const rollTrayBtn = document.getElementById('roll-tray-btn');
     const rollLogList = document.getElementById('roll-log-list');
     const rollLogEmpty = document.getElementById('roll-log-empty');
+    const rollLogError = document.getElementById('roll-log-error');
+    const refreshLogBtn = document.getElementById('refresh-log-btn');
     const clearLogBtn = document.getElementById('clear-log-btn');
+    const playersListEl = document.getElementById('players-list');
+    const playersEmptyEl = document.getElementById('players-empty');
+    const playersCountEl = document.getElementById('players-active-count');
     const feedback = document.getElementById('table-feedback');
     const copyButton = document.querySelector('[data-copy-code]');
 
+    const campaignId = chamber?.getAttribute('data-campaign-id')?.trim() || '';
     const MAX_DICE_PER_TYPE = 20;
+    const MIN_MODIFIER = -999;
+    const MAX_MODIFIER = 999;
+    const TABLE_SYNC_INTERVAL_MS = 5000;
+
+    let isRolling = false;
+    let isClearing = false;
+    let isRefreshing = false;
+    let lastPlayersSignature = null;
+    let lastRollsSignature = null;
+    let tableSyncTimerId = null;
 
     function announce(message) {
         if (feedback) {
@@ -30,13 +46,52 @@
         }
 
         const parsed = Number.parseInt(modifierInput.value, 10);
-        return Number.isNaN(parsed) ? 0 : parsed;
+        if (Number.isNaN(parsed)) {
+            return 0;
+        }
+
+        return Math.max(MIN_MODIFIER, Math.min(MAX_MODIFIER, parsed));
     }
 
     function formatTime(date) {
         const hours = String(date.getHours()).padStart(2, '0');
         const minutes = String(date.getMinutes()).padStart(2, '0');
         return `${hours}:${minutes}`;
+    }
+
+    function formatLocalTimeFromIso(isoString, fallbackTime) {
+        if (typeof isoString === 'string' && isoString.trim() !== '') {
+            const parsed = new Date(isoString);
+            if (!Number.isNaN(parsed.getTime())) {
+                return formatTime(parsed);
+            }
+        }
+
+        return fallbackTime || '';
+    }
+
+    function localizeServerRollTimes() {
+        if (!rollLogList) {
+            return;
+        }
+
+        rollLogList.querySelectorAll('time.roll-time[datetime]').forEach((timeEl) => {
+            const iso = timeEl.getAttribute('datetime');
+            timeEl.textContent = formatLocalTimeFromIso(iso, timeEl.textContent || '');
+        });
+    }
+
+    function handleRevokedSession(response, data) {
+        if (response.status === 401 || (data && data.session_revoked === true)) {
+            if (tableSyncTimerId !== null) {
+                window.clearInterval(tableSyncTimerId);
+                tableSyncTimerId = null;
+            }
+            window.location.assign('/login');
+            return true;
+        }
+
+        return false;
     }
 
     function formatSignedModifier(modifier) {
@@ -49,8 +104,19 @@
         return '0';
     }
 
-    function rollSingleDie(sides) {
-        return Math.floor(Math.random() * sides) + 1;
+    function setRollError(message) {
+        if (!rollLogError) {
+            return;
+        }
+
+        if (message && message.trim() !== '') {
+            rollLogError.textContent = message;
+            rollLogError.hidden = false;
+            return;
+        }
+
+        rollLogError.textContent = '';
+        rollLogError.hidden = true;
     }
 
     function copyText(text) {
@@ -167,7 +233,7 @@
         }
 
         if (rollTrayBtn) {
-            rollTrayBtn.disabled = selectedDice.length === 0;
+            rollTrayBtn.disabled = isRolling || selectedDice.length === 0;
         }
     }
 
@@ -202,7 +268,10 @@
 
         const timeEl = document.createElement('time');
         timeEl.className = 'roll-time';
-        timeEl.textContent = entryData.time;
+        if (typeof entryData.created_at === 'string' && entryData.created_at.trim() !== '') {
+            timeEl.setAttribute('datetime', entryData.created_at);
+        }
+        timeEl.textContent = formatLocalTimeFromIso(entryData.created_at, entryData.time || '');
 
         meta.append(formulaPill, timeEl);
         header.append(rollerHeading, meta);
@@ -219,12 +288,13 @@
 
             const tag = document.createElement('span');
             tag.className = 'roll-die-tag';
-            tag.textContent = group.label;
+            tag.textContent = group.type || group.label || `D${group.sides}`;
 
             const valuesWrap = document.createElement('div');
             valuesWrap.className = 'roll-dice-values';
 
-            group.values.forEach((value, index) => {
+            const groupValues = Array.isArray(group.values) ? group.values : [];
+            groupValues.forEach((value, index) => {
                 if (index > 0) {
                     const plus = document.createElement('span');
                     plus.className = 'roll-plus';
@@ -243,7 +313,7 @@
 
             const subtotal = document.createElement('span');
             subtotal.className = 'roll-group-subtotal';
-            subtotal.textContent = `${group.values.length}d${group.sides}: ${group.sum}`;
+            subtotal.textContent = group.summary || `${groupValues.length}d${group.sides}: ${group.sum}`;
 
             row.append(left, subtotal);
             groupsContainer.appendChild(row);
@@ -254,7 +324,10 @@
 
         const modifierPill = document.createElement('span');
         modifierPill.className = 'roll-modifier-pill';
-        modifierPill.textContent = `Modifier: ${formatSignedModifier(entryData.modifier)}`;
+        const modifierText = typeof entryData.formatted_modifier === 'string'
+            ? entryData.formatted_modifier
+            : formatSignedModifier(Number(entryData.modifier) || 0);
+        modifierPill.textContent = `Modifier: ${modifierText}`;
 
         const totalBadge = document.createElement('span');
         totalBadge.className = 'roll-total-badge';
@@ -284,62 +357,371 @@
         rollLogEmpty.hidden = hasEntries;
     }
 
-    function handleRoll() {
-        const selectedDice = getSelectedDice();
-        if (selectedDice.length === 0 || !rollLogList) {
+    function createPlayerItemElement(player) {
+        const item = document.createElement('li');
+        item.className = 'player-item';
+
+        const playerId = String(player.id ?? '');
+        const playerName = (typeof player.name === 'string' && player.name.trim() !== '')
+            ? player.name
+            : 'Unnamed Adventurer';
+        const playerSubtitle = (typeof player.subtitle === 'string' && player.subtitle.trim() !== '')
+            ? player.subtitle
+            : 'Adventurer';
+        const avatarPath = (typeof player.avatar_path === 'string' && player.avatar_path.trim() !== '')
+            ? player.avatar_path.trim()
+            : '';
+        const isOwnCharacter = Boolean(player.is_own_character);
+        const canEdit = Boolean(player.can_edit);
+        const defense = Number(player.defense ?? 10);
+        const hpMax = Math.max(1, Number(player.hp_max) || 1);
+        const hpCurrent = Math.max(0, Number(player.hp_current) || 0);
+
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = isOwnCharacter ? 'player-card is-own-character' : 'player-card';
+        cardBtn.setAttribute('data-character-id', playerId);
+        cardBtn.setAttribute('data-character-name', playerName);
+        cardBtn.setAttribute('data-can-edit', canEdit ? 'true' : 'false');
+
+        const top = document.createElement('div');
+        top.className = 'player-card-top';
+
+        const identity = document.createElement('div');
+        identity.className = 'player-identity';
+
+        const avatarWrap = document.createElement('div');
+        if (avatarPath !== '') {
+            avatarWrap.className = 'player-avatar';
+            const img = document.createElement('img');
+            img.src = avatarPath;
+            img.alt = `Portrait of ${playerName}`;
+            avatarWrap.appendChild(img);
+        } else {
+            avatarWrap.className = 'player-avatar player-avatar-placeholder';
+            avatarWrap.setAttribute('aria-hidden', 'true');
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-user';
+            avatarWrap.appendChild(icon);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'player-meta';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'player-name-row';
+
+        const nameHeading = document.createElement('h3');
+        nameHeading.className = 'player-name';
+        nameHeading.textContent = playerName;
+        nameRow.appendChild(nameHeading);
+
+        if (isOwnCharacter) {
+            const youBadge = document.createElement('span');
+            youBadge.className = 'player-you-badge';
+            youBadge.textContent = 'You';
+            nameRow.appendChild(youBadge);
+        }
+
+        const subtitleEl = document.createElement('p');
+        subtitleEl.className = 'player-class';
+        subtitleEl.textContent = playerSubtitle;
+
+        meta.append(nameRow, subtitleEl);
+        identity.append(avatarWrap, meta);
+
+        const acWrap = document.createElement('div');
+        acWrap.className = 'player-ac';
+
+        const acLabel = document.createElement('span');
+        acLabel.className = 'ac-label';
+        acLabel.textContent = 'DEF';
+
+        const acValue = document.createElement('strong');
+        acValue.className = 'ac-value';
+        acValue.textContent = String(defense);
+
+        acWrap.append(acLabel, acValue);
+        top.append(identity, acWrap);
+
+        const hpBlock = document.createElement('div');
+        hpBlock.className = 'player-hp-block';
+
+        const hpRow = document.createElement('div');
+        hpRow.className = 'player-hp-row';
+
+        const hpLabel = document.createElement('span');
+        hpLabel.className = 'hp-label';
+        hpLabel.textContent = 'HP';
+
+        const hpNumbers = document.createElement('span');
+        hpNumbers.className = 'hp-numbers';
+        const hpStrong = document.createElement('strong');
+        hpStrong.textContent = String(hpCurrent);
+        hpNumbers.append(hpStrong, document.createTextNode(` / ${hpMax}`));
+
+        hpRow.append(hpLabel, hpNumbers);
+
+        const hpProgress = document.createElement('progress');
+        hpProgress.className = 'hp-bar';
+        hpProgress.value = hpCurrent;
+        hpProgress.max = hpMax;
+        hpProgress.setAttribute('aria-label', `Hit points for ${playerName}: ${hpCurrent} of ${hpMax}`);
+
+        hpBlock.append(hpRow, hpProgress);
+        cardBtn.append(top, hpBlock);
+        item.appendChild(cardBtn);
+
+        return item;
+    }
+
+    function renderPlayers(players) {
+        if (!playersListEl) {
             return;
         }
 
-        const modifier = parseModifier();
-        let diceSum = 0;
+        const nextSignature = JSON.stringify(players);
+        if (nextSignature === lastPlayersSignature) {
+            return;
+        }
 
-        const groups = selectedDice.map((die) => {
-            const values = [];
-            let groupSum = 0;
+        lastPlayersSignature = nextSignature;
 
-            for (let i = 0; i < die.qty; i += 1) {
-                const rolled = rollSingleDie(die.sides);
-                values.push(rolled);
-                groupSum += rolled;
-            }
+        if (playersCountEl) {
+            playersCountEl.textContent = `${players.length} Active`;
+        }
 
-            diceSum += groupSum;
-
-            return {
-                label: die.label || `D${die.sides}`,
-                sides: die.sides,
-                values,
-                sum: groupSum,
-            };
+        const hasPlayers = players.length > 0;
+        const fragment = document.createDocumentFragment();
+        players.forEach((player) => {
+            fragment.appendChild(createPlayerItemElement(player));
         });
 
-        const total = diceSum + modifier;
-        const formula = buildFormula(selectedDice, modifier);
-        const rollerName = chamber?.getAttribute('data-roller-name')?.trim() || 'Adventurer';
-
-        const entryElement = createRollEntryElement({
-            roller: rollerName,
-            formula,
-            time: formatTime(new Date()),
-            groups,
-            modifier,
-            total,
-        });
-
-        rollLogList.prepend(entryElement);
-        rollLogList.scrollTop = 0;
-        syncLogVisibility();
-        announce(`Rolled ${formula}. Total: ${total}.`);
+        playersListEl.replaceChildren(fragment);
+        playersListEl.hidden = !hasPlayers;
+        if (playersEmptyEl) {
+            playersEmptyEl.hidden = hasPlayers;
+        }
     }
 
-    function handleClearLogs() {
+    function renderRollLog(rolls) {
         if (!rollLogList) {
             return;
         }
 
-        rollLogList.replaceChildren();
+        const nextSignature = JSON.stringify(rolls);
+        if (nextSignature === lastRollsSignature) {
+            return;
+        }
+
+        lastRollsSignature = nextSignature;
+
+        const fragment = document.createDocumentFragment();
+        rolls.forEach((entry) => {
+            fragment.appendChild(createRollEntryElement(entry));
+        });
+
+        rollLogList.replaceChildren(fragment);
         syncLogVisibility();
-        announce('Dice roll log cleared.');
+    }
+
+    async function handleRoll() {
+        const selectedDice = getSelectedDice();
+        if (selectedDice.length === 0 || !rollLogList || !campaignId || isRolling) {
+            return;
+        }
+
+        const modifier = parseModifier();
+        const dicePayload = {};
+        selectedDice.forEach((die) => {
+            dicePayload[`d${die.sides}`] = die.qty;
+        });
+
+        isRolling = true;
+        setRollError('');
+        updateFormula();
+
+        try {
+            const response = await fetch(
+                `/campaigns/${encodeURIComponent(campaignId)}/rolls`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({
+                        dice: dicePayload,
+                        modifier,
+                    }),
+                },
+            );
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
+            if (!response.ok || !data || data.ok !== true || !data.roll) {
+                const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                    ? data.error
+                    : 'Could not record dice roll. Please try again.';
+                setRollError(errMsg);
+                announce(errMsg);
+                return;
+            }
+
+            const entryElement = createRollEntryElement(data.roll);
+            lastRollsSignature = null;
+            rollLogList.prepend(entryElement);
+            rollLogList.scrollTop = 0;
+            syncLogVisibility();
+            announce(`Rolled ${data.roll.formula}. Total: ${data.roll.total}.`);
+        } catch (networkError) {
+            const errMsg = 'Network error while recording dice roll.';
+            setRollError(errMsg);
+            announce(errMsg);
+        } finally {
+            isRolling = false;
+            updateFormula();
+        }
+    }
+
+    async function syncTableState(options = {}) {
+        const silent = Boolean(options.silent);
+        if (!campaignId || isRefreshing) {
+            return;
+        }
+
+        isRefreshing = true;
+        if (!silent && refreshLogBtn) {
+            refreshLogBtn.disabled = true;
+        }
+
+        try {
+            const response = await fetch(
+                `/campaigns/${encodeURIComponent(campaignId)}/state`,
+                {
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                },
+            );
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
+            if (!response.ok || !data || data.ok !== true) {
+                if (!silent) {
+                    const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                        ? data.error
+                        : 'Could not refresh table state.';
+                    setRollError(errMsg);
+                    announce(errMsg);
+                }
+                return;
+            }
+
+            if (Array.isArray(data.players)) {
+                renderPlayers(data.players);
+            }
+            if (Array.isArray(data.rolls)) {
+                renderRollLog(data.rolls);
+            }
+
+            if (!silent) {
+                setRollError('');
+                announce('Game table refreshed.');
+            }
+        } catch (networkError) {
+            if (!silent) {
+                const errMsg = 'Network error while refreshing game table.';
+                setRollError(errMsg);
+                announce(errMsg);
+            }
+        } finally {
+            isRefreshing = false;
+            if (!silent && refreshLogBtn) {
+                refreshLogBtn.disabled = false;
+            }
+        }
+    }
+
+    async function handleClearLogs() {
+        if (!rollLogList || !campaignId || isClearing) {
+            return;
+        }
+
+        isClearing = true;
+        if (clearLogBtn) {
+            clearLogBtn.disabled = true;
+        }
+
+        try {
+            const response = await fetch(
+                `/campaigns/${encodeURIComponent(campaignId)}/rolls`,
+                {
+                    method: 'DELETE',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                },
+            );
+
+            if (response.status === 204 || response.ok) {
+                lastRollsSignature = null;
+                rollLogList.replaceChildren();
+                syncLogVisibility();
+                setRollError('');
+                announce('Dice roll log cleared.');
+                return;
+            }
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
+            const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                ? data.error
+                : 'Could not clear dice roll log.';
+            setRollError(errMsg);
+            announce(errMsg);
+        } catch (networkError) {
+            const errMsg = 'Network error while clearing dice roll log.';
+            setRollError(errMsg);
+            announce(errMsg);
+        } finally {
+            isClearing = false;
+            if (clearLogBtn) {
+                clearLogBtn.disabled = false;
+            }
+        }
     }
 
     function initDmNotes() {
@@ -351,50 +733,48 @@
         const statusEl = document.getElementById('dm-notes-status');
         const noteTabs = Array.from(document.querySelectorAll('.dm-notes-tab[data-note-tab]'));
 
-        if (!notesToggleBtn || !notesWindow || !notesTextarea || noteTabs.length === 0) {
+        if (!notesToggleBtn || !notesWindow || !notesTextarea || noteTabs.length === 0 || !campaignId) {
             return;
         }
 
-        const SAVE_DELAY_MS = 450;
-        const campaignId = chamber?.getAttribute('data-campaign-id') || 'default';
-        const storageKey = `hextavern_dm_notes_campaign_${campaignId}`;
+        const SAVE_DELAY_MS = 600;
+        const MAX_KEEPALIVE_BYTES = 60000;
 
         const notesData = {};
+        const savedNotes = {};
+        const saveTimers = {};
+        const saveSequence = {};
+
         noteTabs.forEach((tab) => {
             const key = tab.getAttribute('data-note-tab');
             if (key) {
-                notesData[key] = tab.getAttribute('data-default-note') || '';
+                const initialContent = tab.getAttribute('data-note-content') || '';
+                notesData[key] = initialContent;
+                savedNotes[key] = initialContent;
+                saveTimers[key] = null;
+                saveSequence[key] = 0;
             }
         });
 
-        try {
-            const savedRaw = localStorage.getItem(storageKey);
-            if (savedRaw) {
-                const parsed = JSON.parse(savedRaw);
-                if (parsed && typeof parsed === 'object') {
-                    Object.keys(notesData).forEach((key) => {
-                        if (typeof parsed[key] === 'string') {
-                            notesData[key] = parsed[key];
-                        }
-                    });
-                }
-            }
-        } catch (error) {
-            // Ignoruj niedostępność localStorage w trybie prywatnym
-        }
-
         let activeTab = noteTabs[0].getAttribute('data-note-tab') || 'story';
-        let saveTimer = null;
 
-        function setStatus(isSaving, text) {
+        function setStatus(state, text) {
             if (!statusEl) {
                 return;
             }
 
-            statusEl.classList.toggle('is-saving', isSaving);
+            statusEl.classList.toggle('is-saving', state === 'saving');
+            statusEl.classList.toggle('is-error', state === 'error');
+
             const icon = statusEl.querySelector('i');
             if (icon) {
-                icon.className = isSaving ? 'fa-regular fa-clock' : 'fa-solid fa-check';
+                if (state === 'saving') {
+                    icon.className = 'fa-regular fa-clock';
+                } else if (state === 'error') {
+                    icon.className = 'fa-solid fa-triangle-exclamation';
+                } else {
+                    icon.className = 'fa-solid fa-check';
+                }
             }
 
             const label = statusEl.querySelector('span');
@@ -403,27 +783,104 @@
             }
         }
 
-        function saveNotes() {
+        function clearTabTimer(tabKey) {
+            if (saveTimers[tabKey] !== null && saveTimers[tabKey] !== undefined) {
+                window.clearTimeout(saveTimers[tabKey]);
+                saveTimers[tabKey] = null;
+            }
+        }
+
+        async function persistTab(tabKey, options = {}) {
+            if (!Object.prototype.hasOwnProperty.call(notesData, tabKey)) {
+                return;
+            }
+
+            clearTabTimer(tabKey);
+
+            const contentToSave = notesData[tabKey];
+            if (contentToSave === savedNotes[tabKey]) {
+                return;
+            }
+
+            saveSequence[tabKey] += 1;
+            const currentSeq = saveSequence[tabKey];
+
+            if (tabKey === activeTab) {
+                setStatus('saving', 'Saving...');
+            }
+
+            const bodyString = JSON.stringify({
+                tab: tabKey,
+                content: contentToSave,
+            });
+
+            const fetchOptions = {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': getCsrfToken(),
+                },
+                body: bodyString,
+            };
+
+            if (options.keepalive && bodyString.length < MAX_KEEPALIVE_BYTES) {
+                fetchOptions.keepalive = true;
+            }
+
             try {
-                localStorage.setItem(storageKey, JSON.stringify(notesData));
-            } catch (error) {
-                // Pominięcie zapisu lokalnego przy zablokowanym storage
+                const response = await fetch(
+                    `/campaigns/${encodeURIComponent(campaignId)}/notes`,
+                    fetchOptions,
+                );
+
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    data = null;
+                }
+
+                if (handleRevokedSession(response, data)) {
+                    return;
+                }
+
+                if (!response.ok || !data || data.ok !== true) {
+                    if (tabKey === activeTab && currentSeq === saveSequence[tabKey]) {
+                        const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                            ? data.error
+                            : 'Could not save note.';
+                        setStatus('error', errMsg);
+                    }
+                    return;
+                }
+
+                savedNotes[tabKey] = contentToSave;
+
+                if (
+                    tabKey === activeTab
+                    && currentSeq === saveSequence[tabKey]
+                    && notesData[activeTab] === savedNotes[activeTab]
+                ) {
+                    const updatedTime = formatLocalTimeFromIso(
+                        data.note ? data.note.updated_at : null,
+                        data.note && typeof data.note.updated_time === 'string'
+                            ? data.note.updated_time
+                            : formatTime(new Date()),
+                    );
+                    setStatus('saved', `Saved at ${updatedTime}`);
+                }
+            } catch (networkError) {
+                if (tabKey === activeTab && currentSeq === saveSequence[tabKey]) {
+                    setStatus('error', 'Could not save note. Check your connection.');
+                }
             }
         }
 
-        function completeSave() {
-            if (saveTimer !== null) {
-                window.clearTimeout(saveTimer);
-                saveTimer = null;
-            }
-
-            saveNotes();
-            setStatus(false, `Saved at ${formatTime(new Date())}`);
-        }
-
-        function flushPendingSave() {
-            if (saveTimer !== null) {
-                completeSave();
+        function flushPendingSave(tabKey, options = {}) {
+            if (notesData[tabKey] !== savedNotes[tabKey] || saveTimers[tabKey] !== null) {
+                persistTab(tabKey, options);
             }
         }
 
@@ -432,7 +889,10 @@
                 return;
             }
 
-            flushPendingSave();
+            if (tabKey !== activeTab) {
+                flushPendingSave(activeTab);
+            }
+
             activeTab = tabKey;
 
             noteTabs.forEach((tab) => {
@@ -442,11 +902,17 @@
             });
 
             notesTextarea.value = notesData[activeTab];
+
+            if (notesData[activeTab] !== savedNotes[activeTab]) {
+                setStatus('saving', 'Unsaved changes');
+            } else {
+                setStatus('saved', 'All changes saved');
+            }
         }
 
         function setWindowOpen(isOpen) {
             if (!isOpen) {
-                flushPendingSave();
+                flushPendingSave(activeTab);
             }
 
             notesWindow.hidden = !isOpen;
@@ -504,14 +970,14 @@
         });
 
         notesTextarea.addEventListener('input', () => {
-            notesData[activeTab] = notesTextarea.value;
-            setStatus(true, 'Saving...');
+            const tabKey = activeTab;
+            notesData[tabKey] = notesTextarea.value;
+            setStatus('saving', 'Saving...');
 
-            if (saveTimer !== null) {
-                window.clearTimeout(saveTimer);
-            }
-
-            saveTimer = window.setTimeout(completeSave, SAVE_DELAY_MS);
+            clearTabTimer(tabKey);
+            saveTimers[tabKey] = window.setTimeout(() => {
+                persistTab(tabKey);
+            }, SAVE_DELAY_MS);
         });
 
         document.addEventListener('keydown', (event) => {
@@ -519,6 +985,12 @@
                 setWindowOpen(false);
                 notesToggleBtn.focus();
             }
+        });
+
+        window.addEventListener('pagehide', () => {
+            Object.keys(notesData).forEach((tabKey) => {
+                flushPendingSave(tabKey, { keepalive: true });
+            });
         });
     }
 
@@ -550,8 +1022,28 @@
         rollTrayBtn.addEventListener('click', handleRoll);
     }
 
+    if (refreshLogBtn) {
+        refreshLogBtn.addEventListener('click', () => {
+            syncTableState({ silent: false });
+        });
+    }
+
     if (clearLogBtn) {
         clearLogBtn.addEventListener('click', handleClearLogs);
+    }
+
+    if (campaignId && (rollLogList || playersListEl)) {
+        tableSyncTimerId = window.setInterval(() => {
+            if (!document.hidden && !isRolling && !isClearing && !isRefreshing) {
+                syncTableState({ silent: true });
+            }
+        }, TABLE_SYNC_INTERVAL_MS);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && !isRolling && !isClearing && !isRefreshing) {
+                syncTableState({ silent: true });
+            }
+        });
     }
 
     function initQuickCharacterOverlay() {
@@ -570,7 +1062,6 @@
         const fullLinkEl = document.getElementById('quick-open-full-link');
         const saveBtnEl = document.getElementById('quick-save-btn');
 
-        const campaignId = chamber?.getAttribute('data-campaign-id')?.trim() || '';
         if (!playersPanel || !modal || !bodyEl || !campaignId) {
             return;
         }
@@ -1079,6 +1570,7 @@
         }
 
         function syncPlayerCardInTable(character) {
+            lastPlayersSignature = null;
             const card = playersPanel.querySelector(`.player-card[data-character-id="${character.id}"]`);
             if (!card) {
                 return;
@@ -1371,6 +1863,7 @@
     initRoomCodeCopy();
     initDmNotes();
     initQuickCharacterOverlay();
+    localizeServerRollTimes();
     updateFormula();
     syncLogVisibility();
 })();

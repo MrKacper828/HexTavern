@@ -30,15 +30,20 @@
     })();
     </script>
 
-    <link rel="stylesheet" href="/css/style.css">
+    <?php
+    $versionedAsset = static fn (string $path): string => isset($assetUrl) && is_callable($assetUrl)
+        ? (string) $assetUrl($path)
+        : $path;
+    ?>
+    <link rel="stylesheet" href="<?= htmlspecialchars($versionedAsset('/css/style.css'), ENT_QUOTES, 'UTF-8') ?>">
     <?php foreach ($stylesheets ?? [] as $stylesheet): ?>
-        <link rel="stylesheet" href="<?= htmlspecialchars($stylesheet, ENT_QUOTES, 'UTF-8') ?>">
+        <link rel="stylesheet" href="<?= htmlspecialchars($versionedAsset((string) $stylesheet), ENT_QUOTES, 'UTF-8') ?>">
     <?php endforeach; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="/js/theme.js" defer></script>
-    <script src="/js/layout.js" defer></script>
+    <script src="<?= htmlspecialchars($versionedAsset('/js/theme.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <script src="<?= htmlspecialchars($versionedAsset('/js/layout.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php foreach ($scripts ?? [] as $script): ?>
-        <script src="<?= htmlspecialchars((string) $script, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+        <script src="<?= htmlspecialchars($versionedAsset((string) $script), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php endforeach; ?>
 </head>
 <body>
@@ -94,6 +99,12 @@
                                 <i class="fa-solid fa-book-open" aria-hidden="true"></i>
                                 <span>My Campaigns</span>
                             </a>
+                            <?php if ($isAdmin ?? false): ?>
+                                <a href="/admin/users" class="user-dropdown-item" role="menuitem">
+                                    <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
+                                    <span>Manage Users</span>
+                                </a>
+                            <?php endif; ?>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">

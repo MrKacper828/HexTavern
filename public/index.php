@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Controller\AdminUserController;
 use App\Controller\DefaultController;
 use App\Controller\CampaignController;
+use App\Controller\GameTableController;
 use App\Controller\SecurityController;
 use App\Controller\CharacterController;
 use App\Database;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
+use App\Repository\DiceRollRepository;
+use App\Repository\DmNoteRepository;
 use App\Repository\PasswordResetTokenRepository;
 use App\Repository\PendingRegistrationRepository;
 use App\Repository\UserRepository;
@@ -110,6 +114,24 @@ $routing->registerControllerFactory(
         return new CampaignController(
             new CampaignRepository($connection),
             new CharacterRepository($connection),
+            new DiceRollRepository($connection),
+            new DmNoteRepository($connection),
+            new UserRepository($connection),
+        );
+    },
+);
+
+$routing->registerControllerFactory(
+    GameTableController::class,
+    static function () use ($getConnection): GameTableController {
+        $connection = $getConnection();
+
+        return new GameTableController(
+            new CampaignRepository($connection),
+            new DiceRollRepository($connection),
+            new DmNoteRepository($connection),
+            new CharacterRepository($connection),
+            new UserRepository($connection),
         );
     },
 );
@@ -123,6 +145,19 @@ $routing->registerControllerFactory(
             new CampaignRepository($connection),
             new CharacterRepository($connection),
             new AvatarUploader(),
+            new UserRepository($connection),
+        );
+    },
+);
+
+$routing->registerControllerFactory(
+    AdminUserController::class,
+    static function () use ($getConnection): AdminUserController {
+        $connection = $getConnection();
+
+        return new AdminUserController(
+            new UserRepository($connection),
+            new CharacterRepository($connection),
         );
     },
 );
@@ -148,6 +183,12 @@ $routing->post('/campaigns/create', CampaignController::class, 'store');
 $routing->get('/campaigns/join', CampaignController::class, 'join');
 $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');
+$routing->get('/campaigns/{id}/state', GameTableController::class, 'tableState');
+$routing->get('/campaigns/{id}/rolls', GameTableController::class, 'listRolls');
+$routing->post('/campaigns/{id}/rolls', GameTableController::class, 'storeRoll');
+$routing->delete('/campaigns/{id}/rolls', GameTableController::class, 'clearRolls');
+$routing->get('/campaigns/{id}/notes', GameTableController::class, 'listNotes');
+$routing->patch('/campaigns/{id}/notes', GameTableController::class, 'saveNote');
 
 $routing->get('/campaigns/{id}/characters', CharacterController::class, 'index');
 $routing->post('/campaigns/{campaignId}/characters', CharacterController::class, 'store');
@@ -157,6 +198,11 @@ $routing->post('/campaigns/{campaignId}/characters/{characterId}/quick', Charact
 $routing->get('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'show');
 $routing->post('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'updatePost');
 $routing->post('/campaigns/{campaignId}/characters/{characterId}/delete', CharacterController::class, 'deletePost');
+
+$routing->get('/admin/users', AdminUserController::class, 'index');
+$routing->get('/api/users', AdminUserController::class, 'listUsers');
+$routing->patch('/api/users/{id}/block', AdminUserController::class, 'toggleBlock');
+$routing->delete('/api/users/{id}', AdminUserController::class, 'deleteUser');
 
 $routeFound = $routing->dispatch(
     $_SERVER['REQUEST_METHOD'],

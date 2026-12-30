@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Campaign;
+use App\Model\Character;
 use App\Repository\CharacterRepository;
+use App\Repository\UserRepository;
 
 abstract class AppController
 {
     protected ?CharacterRepository $characterRepository = null;
+    protected ?UserRepository $userRepository = null;
 
-    public function __construct(?CharacterRepository $characterRepository = null)
-    {
+    public function __construct(
+        ?CharacterRepository $characterRepository = null,
+        ?UserRepository $userRepository = null,
+    ) {
         $this->characterRepository = $characterRepository;
+        $this->userRepository = $userRepository;
     }
 
     protected function getCharacterRepository(): CharacterRepository
@@ -23,6 +29,15 @@ abstract class AppController
         }
 
         return $this->characterRepository;
+    }
+
+    protected function getUserRepository(): UserRepository
+    {
+        if ($this->userRepository === null) {
+            $this->userRepository = new UserRepository();
+        }
+
+        return $this->userRepository;
     }
 
     protected function render(string $template, array $variables = []): void
@@ -48,6 +63,7 @@ abstract class AppController
             'guestCampaignId' => $guestCampaignId,
             'csrfToken' => $this->csrfToken(),
             'isAdmin' => $this->isAdmin(),
+            'assetUrl' => fn (string $path): string => $this->assetUrl($path),
         ];
 
         extract(array_merge($globalVariables, $variables), EXTR_SKIP);
@@ -57,6 +73,34 @@ abstract class AppController
         $content = (string) ob_get_clean();
 
         require $layoutPath;
+    }
+
+    protected function formatPlayerSubtitle(Character $character): string
+    {
+        $primaryLabel = $character->primaryPath() !== ''
+            ? $character->primaryPath()
+            : trim($character->ancestry());
+
+        $label = $primaryLabel !== '' ? $primaryLabel : 'Adventurer';
+
+        return $label . ' Lvl ' . $character->level();
+    }
+
+    protected function assetUrl(string $path): string
+    {
+        if (!str_starts_with($path, '/') || str_contains($path, '?') || str_contains($path, '..')) {
+            return $path;
+        }
+
+        $fullPath = dirname(__DIR__, 2) . '/public' . $path;
+        if (is_file($fullPath)) {
+            $mtime = filemtime($fullPath);
+            if ($mtime !== false) {
+                return $path . '?v=' . (string) $mtime;
+            }
+        }
+
+        return $path;
     }
 
     protected function isHttpsRequest(): bool
@@ -220,12 +264,86 @@ abstract class AppController
         header('Expires: 0');
     }
 
+    protected function destroyCurrentSession(): void
+    {
+        $this->ensureSession();
+
+        $_SESSION = [];
+
+        $sessionName = session_name();
+        if (ini_get('session.use_cookies') && is_string($sessionName)) {
+            $params = session_get_cookie_params();
+            setcookie($sessionName, '', [
+                'expires' => time() - 42000,
+                'path' => (string) $params['path'],
+                'domain' => (string) $params['domain'],
+                'secure' => (bool) $params['secure'],
+                'httponly' => (bool) $params['httponly'],
+                'samesite' => 'Lax',
+            ]);
+        }
+
+        session_destroy();
+    }
+
+    protected function resetSessionForLoginRedirect(?string $warningFlash = null): void
+    {
+        $this->ensureSession();
+
+        $_SESSION = [];
+        session_regenerate_id(true);
+        $this->applySessionCookieLifetime(0);
+
+        if ($warningFlash !== null && $warningFlash !== '') {
+            $this->setFlash('auth_warning', $warningFlash);
+        }
+    }
+
     protected function requireAuthenticated(bool $asJson = false): void
     {
         $this->sendNoStoreHeaders();
 
-        if ($this->getUserRole() !== null) {
-            return;
+        $role = $this->getUserRole();
+        if ($role !== null) {
+            if ($role === 'guest') {
+                return;
+            }
+
+            $userId = $this->getCurrentUserId();
+            $user = $userId !== null ? $this->getUserRepository()->findById($userId) : null;
+
+            if ($user !== null && !$user->isBlocked()) {
+                return;
+            }
+
+            $isBlocked = $user !== null && $user->isBlocked();
+            $message = $isBlocked
+                ? 'This account has been suspended by an administrator.'
+                : 'Your session is no longer valid. Please sign in again.';
+            $statusCode = $isBlocked ? 403 : 401;
+
+            if ($asJson) {
+                $this->resetSessionForLoginRedirect($message);
+                $this->jsonResponse([
+                    'ok' => false,
+                    'error' => $message,
+                    'session_revoked' => true,
+                ], $statusCode);
+                exit;
+            }
+
+            if ($this->isPost()) {
+                $this->destroyCurrentSession();
+                $this->renderForbidden(
+                    $message,
+                    $statusCode,
+                    $isBlocked ? 'Account Suspended' : 'Authentication Required',
+                );
+                exit;
+            }
+
+            $this->resetSessionForLoginRedirect($message);
+            $this->redirect('/login');
         }
 
         if ($asJson) {
@@ -266,6 +384,26 @@ abstract class AppController
         }
 
         $this->redirect('/campaigns/' . $this->getGuestCampaignId());
+    }
+
+    protected function requireAdmin(bool $asJson = false): void
+    {
+        $this->requireAuthenticated($asJson);
+
+        if ($this->isAdmin()) {
+            return;
+        }
+
+        if ($asJson) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => 'Administrator access required.',
+            ], 403);
+            exit;
+        }
+
+        $this->renderForbidden('Administrator access is required to view this page.');
+        exit;
     }
 
     protected function getUserRole(): ?string
@@ -349,6 +487,17 @@ abstract class AppController
         $role = $this->getUserRole();
 
         if ($this->isDmOrAdmin()) {
+            $userId = $this->getCurrentUserId();
+            $user = $userId !== null ? $this->getUserRepository()->findById($userId) : null;
+
+            if ($user === null || $user->isBlocked()) {
+                $this->ensureSession();
+                unset($_SESSION['user']);
+                session_regenerate_id(true);
+                $this->applySessionCookieLifetime(0);
+                return;
+            }
+
             $this->redirect('/campaigns');
         }
 

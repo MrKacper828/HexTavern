@@ -15,6 +15,7 @@ final class User
         private readonly string $passwordHash,
         private readonly string $role,
         private readonly DateTimeImmutable $createdAt,
+        private readonly bool $isBlocked = false,
     ) {
     }
 
@@ -56,5 +57,10 @@ final class User
     public function isDm(): bool
     {
         return $this->role === 'dm';
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->isBlocked;
     }
 }

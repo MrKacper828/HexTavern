@@ -19,7 +19,6 @@ final class SecurityController extends AppController
     private const MAX_PASSWORD_LENGTH = 128;
     private const REMEMBER_ME_LIFETIME = 604800;
 
-    private UserRepository $userRepository;
     private LoginRateLimiter $loginRateLimiter;
     private PendingRegistrationRepository $pendingRegistrationRepository;
     private PasswordResetTokenRepository $passwordResetTokenRepository;
@@ -34,8 +33,7 @@ final class SecurityController extends AppController
         ?VerificationCodeService $verificationCodeService = null,
         ?MailService $mailService = null,
     ) {
-        parent::__construct();
-        $this->userRepository = $userRepository ?? new UserRepository();
+        parent::__construct(null, $userRepository ?? new UserRepository());
         $this->loginRateLimiter = $loginRateLimiter ?? new LoginRateLimiter();
         $this->pendingRegistrationRepository = $pendingRegistrationRepository ?? new PendingRegistrationRepository();
         $this->passwordResetTokenRepository = $passwordResetTokenRepository ?? new PasswordResetTokenRepository();
@@ -100,7 +98,7 @@ final class SecurityController extends AppController
             && mb_strlen($password) <= self::MAX_PASSWORD_LENGTH;
 
         $user = $isInputWithinBounds
-            ? $this->userRepository->findByEmail($email)
+            ? $this->getUserRepository()->findByEmail($email)
             : null;
 
         if ($user === null || !password_verify($password, $user->passwordHash())) {
@@ -117,6 +115,27 @@ final class SecurityController extends AppController
             $this->render('login', [
                 'pageTitle' => 'Logowanie do konta',
                 'errors' => ['Invalid email or password.'],
+                'old' => [
+                    'email' => $email,
+                    'remember' => $remember,
+                ],
+                'flashMessage' => null,
+            ]);
+            return;
+        }
+
+        if ($user->isBlocked()) {
+            $safeLogEmail = preg_replace('/[\r\n\t]+/', ' ', mb_substr($email, 0, self::MAX_EMAIL_LENGTH)) ?? '';
+            error_log(sprintf(
+                '[HexTavern][Auth] Blocked user login attempt for email="%s" from ip="%s"',
+                $safeLogEmail !== '' ? $safeLogEmail : '(empty)',
+                $clientIp,
+            ));
+
+            http_response_code(403);
+            $this->render('login', [
+                'pageTitle' => 'Logowanie do konta',
+                'errors' => ['This account has been suspended by an administrator.'],
                 'old' => [
                     'email' => $email,
                     'remember' => $remember,
@@ -152,24 +171,7 @@ final class SecurityController extends AppController
             return;
         }
 
-        $this->ensureSession();
-
-        $_SESSION = [];
-
-        $sessionName = session_name();
-        if (ini_get('session.use_cookies') && is_string($sessionName)) {
-            $params = session_get_cookie_params();
-            setcookie($sessionName, '', [
-                'expires' => time() - 42000,
-                'path' => (string) $params['path'],
-                'domain' => (string) $params['domain'],
-                'secure' => (bool) $params['secure'],
-                'httponly' => (bool) $params['httponly'],
-                'samesite' => 'Lax',
-            ]);
-        }
-
-        session_destroy();
+        $this->destroyCurrentSession();
 
         $this->redirect('/');
     }
@@ -218,11 +220,11 @@ final class SecurityController extends AppController
         }
 
         if ($errors === []) {
-            if ($this->userRepository->findByUsername($username) !== null) {
+            if ($this->getUserRepository()->findByUsername($username) !== null) {
                 $errors[] = 'This username is already taken.';
             }
 
-            if ($this->userRepository->findByEmail($email) !== null) {
+            if ($this->getUserRepository()->findByEmail($email) !== null) {
                 $errors[] = 'An account with this email already exists.';
             }
         }
@@ -539,7 +541,7 @@ final class SecurityController extends AppController
 
         $_SESSION['password_reset_email'] = $email;
 
-        $user = $this->userRepository->findByEmail($email);
+        $user = $this->getUserRepository()->findByEmail($email);
         if ($user !== null) {
             $latestToken = $this->passwordResetTokenRepository->findLatestActiveByUserId($user->id());
             $cooldownSeconds = $latestToken !== null
@@ -632,7 +634,7 @@ final class SecurityController extends AppController
 
         $uniformError = 'Invalid or expired reset code. Please request a new one.';
 
-        $user = $this->userRepository->findByEmail($email);
+        $user = $this->getUserRepository()->findByEmail($email);
         $token = $user !== null
             ? $this->passwordResetTokenRepository->findLatestActiveByUserId($user->id())
             : null;
