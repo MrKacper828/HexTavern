@@ -417,6 +417,11 @@ button, input, select, textarea {
   color: var(--color-brand);
 }
 
+.lang-switch-form {
+  display: inline-flex;
+  margin: 0;
+}
+
 .lang-pill {
   display: inline-flex;
   align-items: center;

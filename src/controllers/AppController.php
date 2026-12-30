@@ -8,18 +8,120 @@ use App\Model\Campaign;
 use App\Model\Character;
 use App\Repository\CharacterRepository;
 use App\Repository\UserRepository;
+use App\Service\Translator;
 
 abstract class AppController
 {
     protected ?CharacterRepository $characterRepository = null;
     protected ?UserRepository $userRepository = null;
+    protected ?Translator $translator = null;
 
     public function __construct(
         ?CharacterRepository $characterRepository = null,
         ?UserRepository $userRepository = null,
+        ?Translator $translator = null,
     ) {
         $this->characterRepository = $characterRepository;
         $this->userRepository = $userRepository;
+        $this->translator = $translator;
+    }
+
+    protected function resolveLocale(): string
+    {
+        $this->ensureSession();
+
+        $sessionLocale = $_SESSION['lang'] ?? null;
+        if (is_string($sessionLocale) && Translator::isSupported($sessionLocale)) {
+            return Translator::normalizeLocale($sessionLocale);
+        }
+
+        $cookieLocale = $_COOKIE[Translator::COOKIE_NAME] ?? null;
+        if (is_string($cookieLocale) && Translator::isSupported($cookieLocale)) {
+            $normalized = Translator::normalizeLocale($cookieLocale);
+            $_SESSION['lang'] = $normalized;
+            return $normalized;
+        }
+
+        return Translator::DEFAULT_LOCALE;
+    }
+
+    protected function getTranslator(): Translator
+    {
+        if ($this->translator === null) {
+            $this->translator = new Translator($this->resolveLocale());
+        }
+
+        return $this->translator;
+    }
+
+    protected function currentLocale(): string
+    {
+        return $this->getTranslator()->locale();
+    }
+
+    /**
+     * @param array<string, string|int|float> $params
+     */
+    protected function t(string $key, array $params = []): string
+    {
+        return $this->getTranslator()->trans($key, $params);
+    }
+
+    /**
+     * @param array<string, string|int|float> $params
+     */
+    protected function tc(string $key, int $count, array $params = []): string
+    {
+        return $this->getTranslator()->choice($key, $count, $params);
+    }
+
+    protected function setLocalePreference(string $locale): string
+    {
+        $this->ensureSession();
+
+        $normalized = Translator::normalizeLocale($locale);
+        $_SESSION['lang'] = $normalized;
+
+        if (!headers_sent()) {
+            setcookie(Translator::COOKIE_NAME, $normalized, [
+                'expires' => time() + Translator::COOKIE_LIFETIME,
+                'path' => '/',
+                'secure' => $this->isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+
+        $this->translator = new Translator($normalized);
+
+        return $normalized;
+    }
+
+    protected function sanitizeRedirectPath(string $rawPath): string
+    {
+        $trimmed = trim($rawPath);
+        if ($trimmed === '' || !str_starts_with($trimmed, '/')) {
+            return '/';
+        }
+
+        if (str_starts_with($trimmed, '//') || str_starts_with($trimmed, '/\\')) {
+            return '/';
+        }
+
+        if (preg_match('/[\r\n\0]/', $trimmed) === 1) {
+            return '/';
+        }
+
+        $parsedPath = parse_url($trimmed, PHP_URL_PATH);
+        if (!is_string($parsedPath) || $parsedPath === '' || !str_starts_with($parsedPath, '/')) {
+            return '/';
+        }
+
+        if ($parsedPath === '/locale') {
+            return '/';
+        }
+
+        return $trimmed;
     }
 
     protected function getCharacterRepository(): CharacterRepository
@@ -53,8 +155,11 @@ abstract class AppController
         $userRole = $this->getUserRole();
         $currentUser = $_SESSION['user'] ?? null;
         $isLoggedIn = $userRole !== null;
-        $userName = $isLoggedIn ? (string) ($currentUser['name'] ?? 'Adventurer') : 'User not logged in';
+        $userName = $isLoggedIn
+            ? (string) ($currentUser['name'] ?? $this->t('common.adventurer'))
+            : $this->t('common.not_logged_in');
         $guestCampaignId = ($userRole === 'guest') ? $this->getGuestCampaignId() : null;
+        $translator = $this->getTranslator();
 
         $globalVariables = [
             'isLoggedIn' => $isLoggedIn,
@@ -64,6 +169,14 @@ abstract class AppController
             'csrfToken' => $this->csrfToken(),
             'isAdmin' => $this->isAdmin(),
             'assetUrl' => fn (string $path): string => $this->assetUrl($path),
+            'currentLang' => $translator->locale(),
+            'currentUri' => $this->sanitizeRedirectPath((string) ($_SERVER['REQUEST_URI'] ?? '/')),
+            't' => fn (string $key, array $params = []): string => $translator->trans($key, $params),
+            'tc' => fn (string $key, int $count, array $params = []): string => $translator->choice($key, $count, $params),
+            'jsI18n' => fn (string $section): string => json_encode(
+                $translator->section($section),
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+            ),
         ];
 
         extract(array_merge($globalVariables, $variables), EXTR_SKIP);
@@ -198,28 +311,31 @@ abstract class AppController
         if ($asJson) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Invalid or missing CSRF token.',
+                'error' => $this->t('errors.csrf_json'),
             ], 403);
 
             return false;
         }
 
-        $this->renderForbidden('Your session or form token has expired. Please refresh the page and try again.');
+        $this->renderForbidden($this->t('errors.csrf_page'));
 
         return false;
     }
 
     protected function renderForbidden(
-        string $message = 'You do not have permission to access this resource.',
+        ?string $message = null,
         int $statusCode = 403,
-        string $title = 'Access Denied',
+        ?string $title = null,
     ): void {
+        $resolvedTitle = $title ?? $this->t('errors.forbidden_title');
+        $resolvedMessage = $message ?? $this->t('errors.forbidden_default');
+
         http_response_code($statusCode);
         $this->render('forbidden', [
-            'pageTitle' => $title,
+            'pageTitle' => $resolvedTitle,
             'errorCode' => $statusCode,
-            'errorTitle' => $title,
-            'errorMessage' => $message,
+            'errorTitle' => $resolvedTitle,
+            'errorMessage' => $resolvedMessage,
         ]);
     }
 
@@ -290,7 +406,8 @@ abstract class AppController
     {
         $this->ensureSession();
 
-        $_SESSION = [];
+        $preservedLocale = $this->resolveLocale();
+        $_SESSION = ['lang' => $preservedLocale];
         session_regenerate_id(true);
         $this->applySessionCookieLifetime(0);
 
@@ -318,8 +435,8 @@ abstract class AppController
 
             $isBlocked = $user !== null && $user->isBlocked();
             $message = $isBlocked
-                ? 'This account has been suspended by an administrator.'
-                : 'Your session is no longer valid. Please sign in again.';
+                ? $this->t('errors.account_suspended')
+                : $this->t('errors.session_invalid');
             $statusCode = $isBlocked ? 403 : 401;
 
             if ($asJson) {
@@ -337,7 +454,9 @@ abstract class AppController
                 $this->renderForbidden(
                     $message,
                     $statusCode,
-                    $isBlocked ? 'Account Suspended' : 'Authentication Required',
+                    $isBlocked
+                        ? $this->t('errors.account_suspended_title')
+                        : $this->t('errors.auth_required_title'),
                 );
                 exit;
             }
@@ -349,13 +468,17 @@ abstract class AppController
         if ($asJson) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Authentication required.',
+                'error' => $this->t('errors.auth_required_json'),
             ], 401);
             exit;
         }
 
         if ($this->isPost()) {
-            $this->renderForbidden('Authentication required. Please sign in to continue.', 401, 'Authentication Required');
+            $this->renderForbidden(
+                $this->t('errors.auth_required_page'),
+                401,
+                $this->t('errors.auth_required_title'),
+            );
             exit;
         }
 
@@ -373,13 +496,13 @@ abstract class AppController
         if ($asJson) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Forbidden.',
+                'error' => $this->t('errors.dm_only_json'),
             ], 403);
             exit;
         }
 
         if ($this->isPost()) {
-            $this->renderForbidden('Only Dungeon Masters can perform this action.');
+            $this->renderForbidden($this->t('errors.dm_only_page'));
             exit;
         }
 
@@ -397,12 +520,12 @@ abstract class AppController
         if ($asJson) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Administrator access required.',
+                'error' => $this->t('errors.admin_only_json'),
             ], 403);
             exit;
         }
 
-        $this->renderForbidden('Administrator access is required to view this page.');
+        $this->renderForbidden($this->t('errors.admin_only_page'));
         exit;
     }
 
