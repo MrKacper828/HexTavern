@@ -190,6 +190,7 @@ final class CampaignController extends AppController
                 'roller' => $roll->rollerName(),
                 'formula' => $roll->formula(),
                 'time' => $roll->formattedTime(),
+                'created_at' => $roll->createdAt()->format(DATE_ATOM),
                 'groups' => $roll->groups(),
                 'modifier' => $roll->formattedModifier(),
                 'total' => $roll->total(),

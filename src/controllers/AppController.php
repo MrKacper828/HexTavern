@@ -323,10 +323,11 @@ abstract class AppController
             $statusCode = $isBlocked ? 403 : 401;
 
             if ($asJson) {
-                $this->destroyCurrentSession();
+                $this->resetSessionForLoginRedirect($message);
                 $this->jsonResponse([
                     'ok' => false,
                     'error' => $message,
+                    'session_revoked' => true,
                 ], $statusCode);
                 exit;
             }

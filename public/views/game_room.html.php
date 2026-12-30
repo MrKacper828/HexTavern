@@ -321,6 +321,7 @@ $navbarContent = ob_get_clean();
                             $roller = htmlspecialchars((string) $entry['roller'], ENT_QUOTES, 'UTF-8');
                             $formula = htmlspecialchars((string) $entry['formula'], ENT_QUOTES, 'UTF-8');
                             $time = htmlspecialchars((string) $entry['time'], ENT_QUOTES, 'UTF-8');
+                            $createdAt = htmlspecialchars((string) ($entry['created_at'] ?? ''), ENT_QUOTES, 'UTF-8');
                             $modifier = htmlspecialchars((string) $entry['modifier'], ENT_QUOTES, 'UTF-8');
                             $total = (int) $entry['total'];
                             ?>
@@ -329,7 +330,7 @@ $navbarContent = ob_get_clean();
                                     <h3 class="roll-roller"><?= $roller ?></h3>
                                     <div class="roll-entry-meta">
                                         <code class="roll-formula-pill"><?= $formula ?></code>
-                                        <time class="roll-time"><?= $time ?></time>
+                                        <time class="roll-time"<?= $createdAt !== '' ? ' datetime="' . $createdAt . '"' : '' ?>><?= $time ?></time>
                                     </div>
                                 </div>
 

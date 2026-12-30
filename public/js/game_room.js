@@ -27,6 +27,7 @@
     let isRefreshing = false;
     let lastPlayersSignature = null;
     let lastRollsSignature = null;
+    let tableSyncTimerId = null;
 
     function announce(message) {
         if (feedback) {
@@ -56,6 +57,41 @@
         const hours = String(date.getHours()).padStart(2, '0');
         const minutes = String(date.getMinutes()).padStart(2, '0');
         return `${hours}:${minutes}`;
+    }
+
+    function formatLocalTimeFromIso(isoString, fallbackTime) {
+        if (typeof isoString === 'string' && isoString.trim() !== '') {
+            const parsed = new Date(isoString);
+            if (!Number.isNaN(parsed.getTime())) {
+                return formatTime(parsed);
+            }
+        }
+
+        return fallbackTime || '';
+    }
+
+    function localizeServerRollTimes() {
+        if (!rollLogList) {
+            return;
+        }
+
+        rollLogList.querySelectorAll('time.roll-time[datetime]').forEach((timeEl) => {
+            const iso = timeEl.getAttribute('datetime');
+            timeEl.textContent = formatLocalTimeFromIso(iso, timeEl.textContent || '');
+        });
+    }
+
+    function handleRevokedSession(response, data) {
+        if (response.status === 401 || (data && data.session_revoked === true)) {
+            if (tableSyncTimerId !== null) {
+                window.clearInterval(tableSyncTimerId);
+                tableSyncTimerId = null;
+            }
+            window.location.assign('/login');
+            return true;
+        }
+
+        return false;
     }
 
     function formatSignedModifier(modifier) {
@@ -232,7 +268,10 @@
 
         const timeEl = document.createElement('time');
         timeEl.className = 'roll-time';
-        timeEl.textContent = entryData.time;
+        if (typeof entryData.created_at === 'string' && entryData.created_at.trim() !== '') {
+            timeEl.setAttribute('datetime', entryData.created_at);
+        }
+        timeEl.textContent = formatLocalTimeFromIso(entryData.created_at, entryData.time || '');
 
         meta.append(formulaPill, timeEl);
         header.append(rollerHeading, meta);
@@ -527,6 +566,10 @@
                 data = null;
             }
 
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
             if (!response.ok || !data || data.ok !== true || !data.roll) {
                 const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
@@ -579,6 +622,10 @@
                 data = await response.json();
             } catch (parseError) {
                 data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
             }
 
             if (!response.ok || !data || data.ok !== true) {
@@ -654,6 +701,10 @@
                 data = await response.json();
             } catch (parseError) {
                 data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
             }
 
             const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
@@ -791,6 +842,10 @@
                     data = null;
                 }
 
+                if (handleRevokedSession(response, data)) {
+                    return;
+                }
+
                 if (!response.ok || !data || data.ok !== true) {
                     if (tabKey === activeTab && currentSeq === saveSequence[tabKey]) {
                         const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
@@ -808,9 +863,12 @@
                     && currentSeq === saveSequence[tabKey]
                     && notesData[activeTab] === savedNotes[activeTab]
                 ) {
-                    const updatedTime = data.note && typeof data.note.updated_time === 'string'
-                        ? data.note.updated_time
-                        : formatTime(new Date());
+                    const updatedTime = formatLocalTimeFromIso(
+                        data.note ? data.note.updated_at : null,
+                        data.note && typeof data.note.updated_time === 'string'
+                            ? data.note.updated_time
+                            : formatTime(new Date()),
+                    );
                     setStatus('saved', `Saved at ${updatedTime}`);
                 }
             } catch (networkError) {
@@ -975,7 +1033,7 @@
     }
 
     if (campaignId && (rollLogList || playersListEl)) {
-        window.setInterval(() => {
+        tableSyncTimerId = window.setInterval(() => {
             if (!document.hidden && !isRolling && !isClearing && !isRefreshing) {
                 syncTableState({ silent: true });
             }
@@ -1805,6 +1863,7 @@
     initRoomCodeCopy();
     initDmNotes();
     initQuickCharacterOverlay();
+    localizeServerRollTimes();
     updateFormula();
     syncLogVisibility();
 })();
