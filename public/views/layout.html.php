@@ -99,6 +99,12 @@
                                 <i class="fa-solid fa-book-open" aria-hidden="true"></i>
                                 <span>My Campaigns</span>
                             </a>
+                            <?php if ($isAdmin ?? false): ?>
+                                <a href="/admin/users" class="user-dropdown-item" role="menuitem">
+                                    <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
+                                    <span>Manage Users</span>
+                                </a>
+                            <?php endif; ?>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
