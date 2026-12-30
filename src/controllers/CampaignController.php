@@ -11,6 +11,7 @@ use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Repository\DiceRollRepository;
 use App\Repository\DmNoteRepository;
+use App\Repository\UserRepository;
 use DateTimeImmutable;
 use PDOException;
 use RuntimeException;
@@ -30,8 +31,9 @@ final class CampaignController extends AppController
         ?CharacterRepository $characterRepository = null,
         ?DiceRollRepository $diceRollRepository = null,
         ?DmNoteRepository $dmNoteRepository = null,
+        ?UserRepository $userRepository = null,
     ) {
-        parent::__construct($characterRepository ?? new CharacterRepository());
+        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository);
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
         $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();

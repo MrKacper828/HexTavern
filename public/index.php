@@ -115,6 +115,7 @@ $routing->registerControllerFactory(
             new CharacterRepository($connection),
             new DiceRollRepository($connection),
             new DmNoteRepository($connection),
+            new UserRepository($connection),
         );
     },
 );
@@ -129,6 +130,7 @@ $routing->registerControllerFactory(
             new DiceRollRepository($connection),
             new DmNoteRepository($connection),
             new CharacterRepository($connection),
+            new UserRepository($connection),
         );
     },
 );
@@ -142,6 +144,7 @@ $routing->registerControllerFactory(
             new CampaignRepository($connection),
             new CharacterRepository($connection),
             new AvatarUploader(),
+            new UserRepository($connection),
         );
     },
 );

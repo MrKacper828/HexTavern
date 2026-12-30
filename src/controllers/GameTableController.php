@@ -12,6 +12,7 @@ use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Repository\DiceRollRepository;
 use App\Repository\DmNoteRepository;
+use App\Repository\UserRepository;
 use InvalidArgumentException;
 use JsonException;
 
@@ -29,8 +30,9 @@ final class GameTableController extends AppController
         ?DiceRollRepository $diceRollRepository = null,
         ?DmNoteRepository $dmNoteRepository = null,
         ?CharacterRepository $characterRepository = null,
+        ?UserRepository $userRepository = null,
     ) {
-        parent::__construct($characterRepository ?? new CharacterRepository());
+        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository);
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
         $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();
