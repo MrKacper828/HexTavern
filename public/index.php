@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controller\AdminUserController;
 use App\Controller\DefaultController;
 use App\Controller\CampaignController;
 use App\Controller\GameTableController;
@@ -149,6 +150,18 @@ $routing->registerControllerFactory(
     },
 );
 
+$routing->registerControllerFactory(
+    AdminUserController::class,
+    static function () use ($getConnection): AdminUserController {
+        $connection = $getConnection();
+
+        return new AdminUserController(
+            new UserRepository($connection),
+            new CharacterRepository($connection),
+        );
+    },
+);
+
 $routing->get('/', DefaultController::class, 'index');
 
 $routing->get('/login', SecurityController::class, 'login');
@@ -185,6 +198,11 @@ $routing->post('/campaigns/{campaignId}/characters/{characterId}/quick', Charact
 $routing->get('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'show');
 $routing->post('/campaigns/{campaignId}/characters/{characterId}', CharacterController::class, 'updatePost');
 $routing->post('/campaigns/{campaignId}/characters/{characterId}/delete', CharacterController::class, 'deletePost');
+
+$routing->get('/admin/users', AdminUserController::class, 'index');
+$routing->get('/api/users', AdminUserController::class, 'listUsers');
+$routing->patch('/api/users/{id}/block', AdminUserController::class, 'toggleBlock');
+$routing->delete('/api/users/{id}', AdminUserController::class, 'deleteUser');
 
 $routeFound = $routing->dispatch(
     $_SERVER['REQUEST_METHOD'],
