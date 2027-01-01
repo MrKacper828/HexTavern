@@ -96,6 +96,12 @@ return [
         'feature_install_title' => 'Bez instalacji',
         'feature_install_desc' => 'Bezpośrednio w przeglądarce na telefonie, tablecie i komputerze.',
     ],
+    'footer' => [
+        'tagline' => 'HexTavern · Symulator Stołu TTRPG',
+        'rules' => 'Zasady Tawerny',
+        'policy' => 'Polityka Tawerny',
+        'patrons' => 'Patroni',
+    ],
     'js' => [
         'common' => [
             'sound_mute' => 'Wycisz dźwięki tawerny',

@@ -96,6 +96,12 @@ return [
         'feature_install_title' => 'Zero Install',
         'feature_install_desc' => 'Directly in your browser across mobile, tablet, and desktop.',
     ],
+    'footer' => [
+        'tagline' => 'HexTavern · Tabletop Simulator',
+        'rules' => 'Tavern Rules',
+        'policy' => 'Tavern Policy',
+        'patrons' => 'Patrons',
+    ],
     'js' => [
         'common' => [
             'sound_mute' => 'Mute tavern sound',

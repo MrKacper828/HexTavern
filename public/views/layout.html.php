@@ -162,12 +162,12 @@ $safeCurrentUri = $escape($currentUri ?? '/');
 
     <footer class="app-footer">
         <div class="footer-col-left">
-            <span>HexTavern · Tabletop Simulator</span>
+            <span><?= $escape($translate('footer.tagline')) ?></span>
         </div>
         <div class="footer-col-center">
-            <a href="#">Tavern Rules</a>
-            <a href="#">Tavern Policy</a>
-            <a href="#">Patrons</a>
+            <a href="#"><?= $escape($translate('footer.rules')) ?></a>
+            <a href="#"><?= $escape($translate('footer.policy')) ?></a>
+            <a href="#"><?= $escape($translate('footer.patrons')) ?></a>
         </div>
         <div class="footer-col-right">
             <span>© 2026 HexTavern</span>
