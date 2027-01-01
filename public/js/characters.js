@@ -17,6 +17,14 @@
     const feedback = document.getElementById('characters-feedback');
     const deleteTriggers = document.querySelectorAll('[data-delete-trigger]');
 
+    const tr = (key, params = {}, fallback = null) => {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, params, chambers, fallback);
+        }
+
+        return fallback !== null ? fallback : key;
+    };
+
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? (meta.getAttribute('content') || '') : '';
@@ -53,7 +61,7 @@
         const count = document.querySelectorAll('.characters-list .character-card').length;
 
         if (listHeading) {
-            listHeading.textContent = `Character Scrolls (${count})`;
+            listHeading.textContent = tr('list_heading', { count }, `Character Scrolls (${count})`);
         }
 
         if (charactersList) {
@@ -73,7 +81,9 @@
         pendingCharacterId = rawId && rawId.trim() !== '' ? rawId.trim() : null;
 
         const rawName = triggerButton.getAttribute('data-character-name');
-        pendingCharacterName = rawName && rawName.trim() !== '' ? rawName.trim() : 'this character';
+        pendingCharacterName = rawName && rawName.trim() !== ''
+            ? rawName.trim()
+            : tr('default_target_name', {}, 'this character');
 
         setModalError('');
         setDeletingState(false);
@@ -129,7 +139,7 @@
             if (!response.ok || !data || data.ok !== true) {
                 const errorMessage = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
-                    : 'Could not delete this character scroll. Please try again.';
+                    : tr('delete_error', {}, 'Could not delete this character scroll. Please try again.');
 
                 setModalError(errorMessage);
                 setDeletingState(false);
@@ -151,10 +161,10 @@
             closeDeleteModal();
 
             if (feedback && removedName !== '') {
-                feedback.textContent = `Removed character scroll: ${removedName}.`;
+                feedback.textContent = tr('removed_feedback', { name: removedName }, `Removed character scroll: ${removedName}.`);
             }
         } catch (networkError) {
-            const errorMessage = 'Network error while deleting character scroll. Please try again.';
+            const errorMessage = tr('delete_network_error', {}, 'Network error while deleting character scroll. Please try again.');
             setModalError(errorMessage);
             setDeletingState(false);
 

@@ -4,6 +4,15 @@
         return;
     }
 
+    const scopeEl = document.querySelector('.scroll-chamber');
+    const tr = (key, params = {}, fallback = null) => {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, params, scopeEl, fallback);
+        }
+
+        return fallback !== null ? fallback : key;
+    };
+
     const activeTabInput = document.getElementById('active-tab-input');
     const tabButtons = Array.from(document.querySelectorAll('.scroll-tab-btn[data-tab]'));
     const tabPanels = Array.from(document.querySelectorAll('.scroll-panel[data-tab-panel]'));
@@ -175,7 +184,7 @@
         const expert = expertInput ? expertInput.value.trim() : '';
         const novice = noviceInput ? noviceInput.value.trim() : '';
 
-        activePathDisplay.textContent = master || expert || novice || 'Unaligned';
+        activePathDisplay.textContent = master || expert || novice || tr('unaligned', {}, 'Unaligned');
     }
 
     pathInputs.forEach((input) => {
@@ -219,7 +228,7 @@
             firstInput.focus();
         }
 
-        announce(`Added ${label} row.`);
+        announce(tr(`row_added_${label}`, {}, `Added ${label} row.`));
     }
 
     if (addWeaponBtn) {
@@ -248,7 +257,7 @@
                 item.remove();
                 syncRepeatableStates();
                 syncDirtyState();
-                announce('Row removed.');
+                announce(tr('row_removed', {}, 'Row removed.'));
             }
             return;
         }
@@ -331,7 +340,7 @@
 
             if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
                 avatarInput.value = '';
-                const msg = 'Use JPG, PNG, or WebP format.';
+                const msg = tr('portrait_invalid_type', {}, 'Use JPG, PNG, or WebP format.');
                 setPortraitHint(msg, true);
                 announce(msg);
                 return;
@@ -339,7 +348,7 @@
 
             if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) {
                 avatarInput.value = '';
-                const msg = 'Image must be 2 MB or smaller.';
+                const msg = tr('portrait_too_large', {}, 'Image must be 2 MB or smaller.');
                 setPortraitHint(msg, true);
                 announce(msg);
                 return;
@@ -365,12 +374,12 @@
                 removePortraitBtn.hidden = false;
             }
             if (portraitUploadLabel) {
-                portraitUploadLabel.textContent = 'Change';
+                portraitUploadLabel.textContent = tr('portrait_change', {}, 'Change');
             }
 
-            setPortraitHint(`Selected: ${file.name}`, false);
+            setPortraitHint(tr('portrait_selected', { name: file.name }, `Selected: ${file.name}`), false);
             syncDirtyState();
-            announce('Portrait preview updated. Save to apply.');
+            announce(tr('portrait_preview_updated', {}, 'Portrait preview updated. Save to apply.'));
         });
     }
 
@@ -396,12 +405,12 @@
             }
             removePortraitBtn.hidden = true;
             if (portraitUploadLabel) {
-                portraitUploadLabel.textContent = 'Upload';
+                portraitUploadLabel.textContent = tr('portrait_upload', {}, 'Upload');
             }
 
-            setPortraitHint('Portrait will be removed on save.', false);
+            setPortraitHint(tr('portrait_will_remove', {}, 'Portrait will be removed on save.'), false);
             syncDirtyState();
-            announce('Portrait marked for removal. Save to apply.');
+            announce(tr('portrait_marked_remove', {}, 'Portrait marked for removal. Save to apply.'));
         });
     }
 
