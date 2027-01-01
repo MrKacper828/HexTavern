@@ -56,7 +56,7 @@ final class CampaignController extends AppController
         }
 
         $this->render('campaigns', [
-            'pageTitle' => 'Campaign Manager',
+            'pageTitle' => $this->t('campaigns.manager_page_title'),
             'campaigns' => $campaigns,
             'lastPlayedLabels' => $lastPlayedLabels,
             'activeCampaignId' => $this->resolveActiveCampaignId($campaigns),
@@ -69,7 +69,7 @@ final class CampaignController extends AppController
         $this->requireDm();
 
         $this->render('campaign-create', [
-            'pageTitle' => 'Forge New Campaign',
+            'pageTitle' => $this->t('campaigns.create_page_title'),
             'activeCampaignId' => $this->getLastDmCampaignId(),
             'errors' => [],
             'old' => [
@@ -93,11 +93,11 @@ final class CampaignController extends AppController
 
         $nameLength = mb_strlen($name);
         if ($nameLength < 2 || $nameLength > 120) {
-            $errors[] = 'Campaign name must be between 2 and 120 characters.';
+            $errors[] = $this->t('campaigns.error_name_length');
         }
 
         if (mb_strlen($description) > 2000) {
-            $errors[] = 'Campaign description cannot exceed 2000 characters.';
+            $errors[] = $this->t('campaigns.error_description_length');
         }
 
         $userId = $this->getCurrentUserId();
@@ -108,7 +108,7 @@ final class CampaignController extends AppController
         if ($errors !== []) {
             http_response_code(422);
             $this->render('campaign-create', [
-                'pageTitle' => 'Forge New Campaign',
+                'pageTitle' => $this->t('campaigns.create_page_title'),
                 'activeCampaignId' => $this->getLastDmCampaignId(),
                 'errors' => $errors,
                 'old' => [
@@ -144,7 +144,10 @@ final class CampaignController extends AppController
         $this->rememberLastDmCampaignId($newCampaignId);
         $this->setFlash(
             'campaign_created',
-            sprintf('Campaign "%s" created. Share room code %s with your players.', $name, $roomCode),
+            $this->t('campaigns.flash_created', [
+                'name' => $name,
+                'code' => $roomCode,
+            ]),
         );
 
         $this->redirect('/campaigns');
@@ -164,13 +167,13 @@ final class CampaignController extends AppController
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Nie znaleziono kampanii',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
-            $this->renderForbidden('You do not have permission to access this campaign.');
+            $this->renderForbidden($this->t('campaigns.forbidden_access'));
             return;
         }
 
@@ -201,7 +204,7 @@ final class CampaignController extends AppController
         $dmNotes = $isGuest ? [] : $this->dmNoteRepository->findContentMapByCampaignId($id);
 
         $this->render('game_room', [
-            'pageTitle' => 'Table Session',
+            'pageTitle' => $this->t('campaigns.table_page_title'),
             'campaignId' => $id,
             'campaign' => $campaign,
             'lastPlayedLabel' => $this->formatLastPlayed($campaign->lastPlayedAt()),
@@ -219,7 +222,7 @@ final class CampaignController extends AppController
         $this->redirectIfAuthenticated();
 
         $this->render('join', [
-            'pageTitle' => 'Dołączanie do rozgrywki',
+            'pageTitle' => $this->t('join.page_title'),
         ]);
     }
 
@@ -236,22 +239,22 @@ final class CampaignController extends AppController
         $errors = [];
 
         if ($roomCode === '') {
-            $errors[] = 'Please enter a room code.';
+            $errors[] = $this->t('join.error_room_code_required');
         } elseif (mb_strlen($roomCode) > self::MAX_ROOM_CODE_LENGTH) {
-            $errors[] = 'Room code cannot exceed 32 characters.';
+            $errors[] = $this->t('join.error_room_code_max');
         }
 
         $usernameLength = mb_strlen($username);
         if ($username === '') {
-            $errors[] = 'Please enter a username.';
+            $errors[] = $this->t('join.error_username_required');
         } elseif ($usernameLength < self::MIN_GUEST_USERNAME_LENGTH || $usernameLength > self::MAX_GUEST_USERNAME_LENGTH) {
-            $errors[] = 'Username must be between 2 and 50 characters.';
+            $errors[] = $this->t('join.error_username_length');
         }
 
         if ($errors !== []) {
             http_response_code(422);
             $this->render('join', [
-                'pageTitle' => 'Dołączanie do rozgrywki',
+                'pageTitle' => $this->t('join.page_title'),
                 'errors' => $errors,
                 'old' => [
                     'room_code' => $roomCode,
@@ -265,8 +268,8 @@ final class CampaignController extends AppController
         if ($campaign === null) {
             http_response_code(422);
             $this->render('join', [
-                'pageTitle' => 'Dołączanie do rozgrywki',
-                'errors' => ['No campaign found for this room code.'],
+                'pageTitle' => $this->t('join.page_title'),
+                'errors' => [$this->t('join.error_campaign_not_found')],
                 'old' => [
                     'room_code' => $roomCode,
                     'username' => $username,
@@ -335,10 +338,10 @@ final class CampaignController extends AppController
     private function formatLastPlayed(?DateTimeImmutable $timestamp): string
     {
         if ($timestamp === null) {
-            return 'Not played yet';
+            return $this->t('campaigns.not_played_yet');
         }
 
-        return $timestamp->format('d M Y');
+        return $this->getTranslator()->formatShortDate($timestamp);
     }
 
     private function getDiceTypes(): array

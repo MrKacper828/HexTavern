@@ -194,9 +194,12 @@ abstract class AppController
             ? $character->primaryPath()
             : trim($character->ancestry());
 
-        $label = $primaryLabel !== '' ? $primaryLabel : 'Adventurer';
+        $label = $primaryLabel !== '' ? $primaryLabel : $this->t('common.adventurer');
 
-        return $label . ' Lvl ' . $character->level();
+        return $this->t('common.level_short_format', [
+            'label' => $label,
+            'level' => $character->level(),
+        ]);
     }
 
     protected function assetUrl(string $path): string
