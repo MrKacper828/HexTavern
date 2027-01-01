@@ -40,13 +40,13 @@ final class CharacterController extends AppController
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$this->canManageCampaign($campaign)) {
-            $this->renderForbidden('You do not have permission to view characters in this campaign.');
+            $this->renderForbidden($this->t('characters.forbidden_view'));
             return;
         }
 
@@ -60,7 +60,7 @@ final class CharacterController extends AppController
         }
 
         $this->render('characters', [
-            'pageTitle' => 'Character Scrolls',
+            'pageTitle' => $this->t('characters.page_title'),
             'campaignId' => $id,
             'campaign' => $campaign,
             'characters' => $characters,
@@ -90,13 +90,13 @@ final class CharacterController extends AppController
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
-            $this->renderForbidden('You do not have permission to view this character scroll.');
+            $this->renderForbidden($this->t('character.forbidden_view'));
             return;
         }
 
@@ -108,13 +108,13 @@ final class CharacterController extends AppController
         if ($character === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Character Scroll Not Found',
+                'pageTitle' => $this->t('character.not_found_title'),
             ]);
             return;
         }
 
         $this->render('character', [
-            'pageTitle' => $character->name() . ' — Character Scroll',
+            'pageTitle' => $this->t('character.page_title_format', ['name' => $character->name()]),
             'campaignId' => $campaignId,
             'campaign' => $campaign,
             'character' => $character,
@@ -138,7 +138,7 @@ final class CharacterController extends AppController
             $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);
 
             if ($campaignId !== $guestCampaignId || $characterId !== $ownCharacterId) {
-                $this->renderForbidden('You can only edit your own character scroll.');
+                $this->renderForbidden($this->t('character.forbidden_edit_own'));
                 return;
             }
         }
@@ -148,13 +148,13 @@ final class CharacterController extends AppController
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
-            $this->renderForbidden('You do not have permission to edit characters in this campaign.');
+            $this->renderForbidden($this->t('character.forbidden_edit'));
             return;
         }
 
@@ -164,7 +164,7 @@ final class CharacterController extends AppController
         if ($existing === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Character Scroll Not Found',
+                'pageTitle' => $this->t('character.not_found_title'),
             ]);
             return;
         }
@@ -174,7 +174,7 @@ final class CharacterController extends AppController
 
         $name = $this->extractBoundedString($_POST['name'] ?? '', 120);
         if ($name === '') {
-            $errors[] = 'Character name is required.';
+            $errors[] = $this->t('character.error_name_required');
         }
 
         if ($isGuest) {
@@ -203,20 +203,20 @@ final class CharacterController extends AppController
             'professions' => $this->extractTrimmedText($_POST['professions'] ?? ''),
             'racial_talents' => $this->extractTrimmedText($_POST['racial_talents'] ?? ''),
             'private_notes' => $this->extractTrimmedText($_POST['private_notes'] ?? ''),
-            'level' => $this->parseBoundedInt($_POST['level'] ?? 1, 'Level', 0, 20, $existing->level(), $errors),
-            'strength' => $this->parseBoundedInt($_POST['strength'] ?? 10, 'Strength', 1, 30, $existing->strength(), $errors),
-            'agility' => $this->parseBoundedInt($_POST['agility'] ?? 10, 'Agility', 1, 30, $existing->agility(), $errors),
-            'intellect' => $this->parseBoundedInt($_POST['intellect'] ?? 10, 'Intellect', 1, 30, $existing->intellect(), $errors),
-            'will' => $this->parseBoundedInt($_POST['will'] ?? 10, 'Will', 1, 30, $existing->will(), $errors),
-            'hp_current' => $this->parseBoundedInt($_POST['hp_current'] ?? 0, 'Current HP', 0, 9999, $existing->hpCurrent(), $errors),
-            'hp_max' => $this->parseBoundedInt($_POST['hp_max'] ?? 10, 'Max HP', 1, 9999, $existing->hpMax(), $errors),
-            'healing_rate' => $this->parseBoundedInt($_POST['healing_rate'] ?? 0, 'Healing Rate', 0, 999, $existing->healingRate(), $errors),
-            'defense' => $this->parseBoundedInt($_POST['defense'] ?? 10, 'Defense', 0, 999, $existing->defense(), $errors),
-            'speed' => $this->parseBoundedInt($_POST['speed'] ?? 10, 'Speed', 0, 999, $existing->speed(), $errors),
-            'perception' => $this->parseBoundedInt($_POST['perception'] ?? 10, 'Perception', 0, 999, $existing->perception(), $errors),
-            'power' => $this->parseBoundedInt($_POST['power'] ?? 0, 'Power', 0, 99, $existing->power(), $errors),
-            'insanity' => $this->parseBoundedInt($_POST['insanity'] ?? 0, 'Insanity', 0, 99, $existing->insanity(), $errors),
-            'corruption' => $this->parseBoundedInt($_POST['corruption'] ?? 0, 'Corruption', 0, 99, $existing->corruption(), $errors),
+            'level' => $this->parseBoundedInt($_POST['level'] ?? 1, $this->t('character.level_label'), 0, 20, $existing->level(), $errors),
+            'strength' => $this->parseBoundedInt($_POST['strength'] ?? 10, $this->t('character.attr_strength'), 1, 30, $existing->strength(), $errors),
+            'agility' => $this->parseBoundedInt($_POST['agility'] ?? 10, $this->t('character.attr_agility'), 1, 30, $existing->agility(), $errors),
+            'intellect' => $this->parseBoundedInt($_POST['intellect'] ?? 10, $this->t('character.attr_intellect'), 1, 30, $existing->intellect(), $errors),
+            'will' => $this->parseBoundedInt($_POST['will'] ?? 10, $this->t('character.attr_will'), 1, 30, $existing->will(), $errors),
+            'hp_current' => $this->parseBoundedInt($_POST['hp_current'] ?? 0, $this->t('character.hp_current_label'), 0, 9999, $existing->hpCurrent(), $errors),
+            'hp_max' => $this->parseBoundedInt($_POST['hp_max'] ?? 10, $this->t('character.hp_max_label'), 1, 9999, $existing->hpMax(), $errors),
+            'healing_rate' => $this->parseBoundedInt($_POST['healing_rate'] ?? 0, $this->t('character.healing_rate_label'), 0, 999, $existing->healingRate(), $errors),
+            'defense' => $this->parseBoundedInt($_POST['defense'] ?? 10, $this->t('character.defense_label'), 0, 999, $existing->defense(), $errors),
+            'speed' => $this->parseBoundedInt($_POST['speed'] ?? 10, $this->t('character.speed_label'), 0, 999, $existing->speed(), $errors),
+            'perception' => $this->parseBoundedInt($_POST['perception'] ?? 10, $this->t('character.perception_label'), 0, 999, $existing->perception(), $errors),
+            'power' => $this->parseBoundedInt($_POST['power'] ?? 0, $this->t('character.power_label'), 0, 99, $existing->power(), $errors),
+            'insanity' => $this->parseBoundedInt($_POST['insanity'] ?? 0, $this->t('character.insanity_label'), 0, 99, $existing->insanity(), $errors),
+            'corruption' => $this->parseBoundedInt($_POST['corruption'] ?? 0, $this->t('character.corruption_label'), 0, 99, $existing->corruption(), $errors),
             'novice_path' => $this->extractBoundedString($_POST['novice_path'] ?? '', 80),
             'novice_training' => $this->extractTrimmedText($_POST['novice_training'] ?? ''),
             'novice_talents' => $this->extractTrimmedText($_POST['novice_talents'] ?? ''),
@@ -249,7 +249,7 @@ final class CharacterController extends AppController
 
         if ($errors === [] && $hasNewAvatar) {
             try {
-                $uploadedAvatarPath = $avatarUploader->upload($_FILES['avatar']);
+                $uploadedAvatarPath = $avatarUploader->upload($_FILES['avatar'], $this->currentLocale());
             } catch (RuntimeException $exception) {
                 $errors[] = $exception->getMessage();
             }
@@ -268,7 +268,7 @@ final class CharacterController extends AppController
             );
 
             $this->render('character', [
-                'pageTitle' => ($name !== '' ? $name : $existing->name()) . ' — Character Scroll',
+                'pageTitle' => $this->t('character.page_title_format', ['name' => $name !== '' ? $name : $existing->name()]),
                 'campaignId' => $campaignId,
                 'campaign' => $campaign,
                 'character' => $draftCharacter,
@@ -299,7 +299,7 @@ final class CharacterController extends AppController
             throw $exception;
         }
 
-        $this->setFlash('character_saved', 'Character scroll saved.');
+        $this->setFlash('character_saved', $this->t('character.flash_saved'));
 
         $this->redirect('/campaigns/' . $campaignId . '/characters/' . $characterId . '?tab=' . $activeTab);
     }
@@ -316,25 +316,25 @@ final class CharacterController extends AppController
         if ($campaign === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$this->canManageCampaign($campaign)) {
-            $this->renderForbidden('You do not have permission to create characters in this campaign.');
+            $this->renderForbidden($this->t('characters.forbidden_create'));
             return;
         }
 
         $rawName = trim((string) ($_POST['name'] ?? ''));
-        $name = $rawName !== '' ? mb_substr($rawName, 0, 120) : 'New Adventurer';
+        $name = $rawName !== '' ? mb_substr($rawName, 0, 120) : $this->t('character.new_adventurer');
 
         $characterRepository = $this->getCharacterRepository();
         $newCharacterId = $characterRepository->create($campaignId, [
             'name' => $name,
         ]);
 
-        $this->setFlash('character_saved', 'New character scroll created. Customize it below and save.');
+        $this->setFlash('character_saved', $this->t('character.flash_created'));
         $this->redirect('/campaigns/' . $campaignId . '/characters/' . $newCharacterId);
     }
 
@@ -353,7 +353,7 @@ final class CharacterController extends AppController
         if ($this->campaignRepository->findByIdWithDm($campaignId) === null) {
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
@@ -375,24 +375,24 @@ final class CharacterController extends AppController
         $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
             if ($isJsonRequest) {
-                $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+                $this->jsonResponse(['ok' => false, 'error' => $this->t('table.error_campaign_not_found')], 404);
                 return;
             }
 
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Campaign Not Found',
+                'pageTitle' => $this->t('campaigns.not_found_title'),
             ]);
             return;
         }
 
         if (!$this->canManageCampaign($campaign)) {
             if ($isJsonRequest) {
-                $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+                $this->jsonResponse(['ok' => false, 'error' => $this->t('errors.dm_only_json')], 403);
                 return;
             }
 
-            $this->renderForbidden('You do not have permission to delete characters in this campaign.');
+            $this->renderForbidden($this->t('characters.forbidden_delete'));
             return;
         }
 
@@ -401,13 +401,13 @@ final class CharacterController extends AppController
 
         if ($deleted === null) {
             if ($isJsonRequest) {
-                $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+                $this->jsonResponse(['ok' => false, 'error' => $this->t('character.error_not_found')], 404);
                 return;
             }
 
             http_response_code(404);
             $this->render('not-found', [
-                'pageTitle' => 'Character Scroll Not Found',
+                'pageTitle' => $this->t('character.not_found_title'),
             ]);
             return;
         }
@@ -434,18 +434,18 @@ final class CharacterController extends AppController
 
         $isGuest = $this->getUserRole() === 'guest';
         if ($isGuest && $campaignId !== $this->getGuestCampaignId()) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('errors.dm_only_json')], 403);
             return;
         }
 
         $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('table.error_campaign_not_found')], 404);
             return;
         }
 
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('errors.dm_only_json')], 403);
             return;
         }
 
@@ -453,7 +453,7 @@ final class CharacterController extends AppController
         $character = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($character === null) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('character.error_not_found')], 404);
             return;
         }
 
@@ -479,19 +479,19 @@ final class CharacterController extends AppController
             $ownCharacterId = $this->resolveGuestCharacterId($guestCampaignId);
 
             if ($campaignId !== $guestCampaignId || $characterId !== $ownCharacterId) {
-                $this->jsonResponse(['ok' => false, 'error' => 'You can only edit your own character scroll.'], 403);
+                $this->jsonResponse(['ok' => false, 'error' => $this->t('character.forbidden_edit_own')], 403);
                 return;
             }
         }
 
         $campaign = $this->campaignRepository->findByIdWithDm($campaignId);
         if ($campaign === null) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Campaign not found.'], 404);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('table.error_campaign_not_found')], 404);
             return;
         }
 
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Forbidden.'], 403);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('errors.dm_only_json')], 403);
             return;
         }
 
@@ -499,25 +499,25 @@ final class CharacterController extends AppController
         $existing = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($existing === null) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('character.error_not_found')], 404);
             return;
         }
 
         $rawBody = (string) file_get_contents('php://input');
         $payload = $rawBody !== '' ? json_decode($rawBody, true) : $_POST;
         if (!is_array($payload)) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Invalid request payload.'], 400);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('character.error_invalid_payload')], 400);
             return;
         }
 
         $errors = [];
-        $hpMax = $this->parseBoundedInt($payload['hp_max'] ?? $existing->hpMax(), 'Max HP', 1, 9999, $existing->hpMax(), $errors);
-        $hpCurrent = $this->parseBoundedInt($payload['hp_current'] ?? $existing->hpCurrent(), 'Current HP', 0, 9999, $existing->hpCurrent(), $errors);
-        $defense = $this->parseBoundedInt($payload['defense'] ?? $existing->defense(), 'Defense', 0, 999, $existing->defense(), $errors);
-        $speed = $this->parseBoundedInt($payload['speed'] ?? $existing->speed(), 'Speed', 0, 999, $existing->speed(), $errors);
-        $healingRate = $this->parseBoundedInt($payload['healing_rate'] ?? $existing->healingRate(), 'Healing Rate', 0, 999, $existing->healingRate(), $errors);
-        $insanity = $this->parseBoundedInt($payload['insanity'] ?? $existing->insanity(), 'Insanity', 0, 99, $existing->insanity(), $errors);
-        $corruption = $this->parseBoundedInt($payload['corruption'] ?? $existing->corruption(), 'Corruption', 0, 99, $existing->corruption(), $errors);
+        $hpMax = $this->parseBoundedInt($payload['hp_max'] ?? $existing->hpMax(), $this->t('character.hp_max_label'), 1, 9999, $existing->hpMax(), $errors);
+        $hpCurrent = $this->parseBoundedInt($payload['hp_current'] ?? $existing->hpCurrent(), $this->t('character.hp_current_label'), 0, 9999, $existing->hpCurrent(), $errors);
+        $defense = $this->parseBoundedInt($payload['defense'] ?? $existing->defense(), $this->t('character.defense_label'), 0, 999, $existing->defense(), $errors);
+        $speed = $this->parseBoundedInt($payload['speed'] ?? $existing->speed(), $this->t('character.speed_label'), 0, 999, $existing->speed(), $errors);
+        $healingRate = $this->parseBoundedInt($payload['healing_rate'] ?? $existing->healingRate(), $this->t('character.healing_rate_label'), 0, 999, $existing->healingRate(), $errors);
+        $insanity = $this->parseBoundedInt($payload['insanity'] ?? $existing->insanity(), $this->t('character.insanity_label'), 0, 99, $existing->insanity(), $errors);
+        $corruption = $this->parseBoundedInt($payload['corruption'] ?? $existing->corruption(), $this->t('character.corruption_label'), 0, 99, $existing->corruption(), $errors);
 
         if ($errors !== []) {
             $this->jsonResponse([
@@ -545,13 +545,13 @@ final class CharacterController extends AppController
         $updated = $characterRepository->findFullById($campaignId, $characterId);
 
         if ($updated === null) {
-            $this->jsonResponse(['ok' => false, 'error' => 'Character scroll not found.'], 404);
+            $this->jsonResponse(['ok' => false, 'error' => $this->t('character.error_not_found')], 404);
             return;
         }
 
         $this->jsonResponse([
             'ok' => true,
-            'message' => 'Saved to character scroll.',
+            'message' => $this->t('character.quick_saved'),
             'character' => $this->buildQuickPayload($updated, $campaignId, true),
         ]);
     }
@@ -692,7 +692,7 @@ final class CharacterController extends AppController
         if ($primaryPath !== '') {
             $parts[] = $primaryPath;
         }
-        $parts[] = 'Lvl ' . $character->level();
+        $parts[] = $this->t('character.level_short', ['level' => $character->level()]);
 
         return implode(' · ', $parts);
     }
@@ -716,7 +716,7 @@ final class CharacterController extends AppController
             'id' => $character->id(),
             'campaign_id' => $campaignId,
             'can_edit' => $canEdit,
-            'name' => $character->name() !== '' ? $character->name() : 'Unnamed Adventurer',
+            'name' => $character->name() !== '' ? $character->name() : $this->t('table.unnamed_adventurer'),
             'avatar_path' => $rawAvatarPath !== '' ? $rawAvatarPath : null,
             'ancestry' => $character->ancestry(),
             'level' => $character->level(),
@@ -739,10 +739,10 @@ final class CharacterController extends AppController
         }
 
         $attributeDefs = [
-            ['label' => 'Strength', 'short' => 'STR', 'score' => $character->strength(), 'key' => 'strength'],
-            ['label' => 'Agility', 'short' => 'AGI', 'score' => $character->agility(), 'key' => 'agility'],
-            ['label' => 'Intellect', 'short' => 'INT', 'score' => $character->intellect(), 'key' => 'intellect'],
-            ['label' => 'Will', 'short' => 'WIL', 'score' => $character->will(), 'key' => 'will'],
+            ['label' => $this->t('character.attr_strength'), 'short' => $this->t('character.attr_strength_short'), 'score' => $character->strength(), 'key' => 'strength'],
+            ['label' => $this->t('character.attr_agility'), 'short' => $this->t('character.attr_agility_short'), 'score' => $character->agility(), 'key' => 'agility'],
+            ['label' => $this->t('character.attr_intellect'), 'short' => $this->t('character.attr_intellect_short'), 'score' => $character->intellect(), 'key' => 'intellect'],
+            ['label' => $this->t('character.attr_will'), 'short' => $this->t('character.attr_will_short'), 'score' => $character->will(), 'key' => 'will'],
         ];
 
         $attributes = [];
@@ -864,14 +864,22 @@ final class CharacterController extends AppController
     ): int {
         $text = trim((string) $raw);
         if ($text === '' || filter_var($text, FILTER_VALIDATE_INT) === false) {
-            $errors[] = sprintf('%s must be a whole number between %d and %d.', $label, $min, $max);
+            $errors[] = $this->t('character.error_int_required', [
+                'label' => $label,
+                'min' => $min,
+                'max' => $max,
+            ]);
 
             return max($min, min($max, $fallback));
         }
 
         $value = (int) $text;
         if ($value < $min || $value > $max) {
-            $errors[] = sprintf('%s must be between %d and %d.', $label, $min, $max);
+            $errors[] = $this->t('character.error_int_range', [
+                'label' => $label,
+                'min' => $min,
+                'max' => $max,
+            ]);
 
             return max($min, min($max, $value));
         }
