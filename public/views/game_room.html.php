@@ -2,18 +2,28 @@
 $stylesheets = ['/css/game_room.css'];
 $scripts = ['/js/game_room.js'];
 
+$translate = static fn (string $key, array $params = []): string => isset($t) && is_callable($t)
+    ? (string) $t($key, $params)
+    : $key;
+$translateChoice = static fn (string $key, int $count, array $params = []): string => isset($tc) && is_callable($tc)
+    ? (string) $tc($key, $count, $params)
+    : $key;
+$escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+$tableJsI18n = isset($jsI18n) && is_callable($jsI18n) ? (string) $jsI18n('js.game_room') : '{}';
+
 $isGuest = ($userRole ?? null) === 'guest';
-$safeCampaignId = htmlspecialchars((string) ($campaign->id() ?? $campaignId ?? 1), ENT_QUOTES, 'UTF-8');
-$safeCampaignName = htmlspecialchars($campaign->name() !== '' ? $campaign->name() : 'Campaign Table', ENT_QUOTES, 'UTF-8');
-$safeRoomCode = htmlspecialchars($campaign->roomCode(), ENT_QUOTES, 'UTF-8');
+$safeCampaignId = $escape($campaign->id() ?? $campaignId ?? 1);
+$safeCampaignName = $escape($campaign->name() !== '' ? $campaign->name() : $translate('table.default_campaign_name'));
+$rawRoomCode = $campaign->roomCode();
+$safeRoomCode = $escape($rawRoomCode);
 $rawDmName = $campaign->dmDisplayName();
-$safeDmName = htmlspecialchars($rawDmName !== '' ? $rawDmName : 'Dungeon Master', ENT_QUOTES, 'UTF-8');
+$safeDmName = $escape($rawDmName !== '' ? $rawDmName : $translate('common.dungeon_master'));
 $rawRollerName = $isGuest
-    ? (string) ($userName ?? 'Adventurer')
+    ? (string) ($userName ?? $translate('common.adventurer'))
     : (($isLoggedIn ?? false)
-        ? (string) ($userName ?? 'Dungeon Master') . ' (DM)'
-        : ($rawDmName !== '' ? $rawDmName : 'Dungeon Master') . ' (DM)');
-$safeRollerName = htmlspecialchars($rawRollerName, ENT_QUOTES, 'UTF-8');
+        ? (string) ($userName ?? $translate('common.dungeon_master')) . $translate('table.dm_roller_suffix')
+        : ($rawDmName !== '' ? $rawDmName : $translate('common.dungeon_master')) . $translate('table.dm_roller_suffix'));
+$safeRollerName = $escape($rawRollerName);
 
 $players = is_array($players ?? null) ? $players : [];
 $guestCharacterId = isset($guestCharacterId) && is_numeric($guestCharacterId) ? (int) $guestCharacterId : null;
@@ -33,28 +43,28 @@ $dieSvgShapes = [
 
 ob_start();
 ?>
-<nav class="portal-nav" aria-label="Main navigation">
+<nav class="portal-nav" aria-label="<?= $escape($translate('nav.aria_main')) ?>">
     <?php if ($isGuest): ?>
         <a href="/campaigns/<?= $safeCampaignId ?>" class="portal-link active" aria-current="page">
-            <span class="link-primary">Game</span>
-            <span class="link-secondary">Table</span>
+            <span class="link-primary"><?= $escape($translate('nav.game_primary')) ?></span>
+            <span class="link-secondary"><?= $escape($translate('nav.game_secondary')) ?></span>
         </a>
         <a href="/campaigns/<?= $safeCampaignId ?>/my-character" class="portal-link">
-            <span class="link-primary">My Character</span>
-            <span class="link-secondary">Scroll</span>
+            <span class="link-primary"><?= $escape($translate('nav.my_character_primary')) ?></span>
+            <span class="link-secondary"><?= $escape($translate('nav.my_character_secondary')) ?></span>
         </a>
     <?php else: ?>
         <a href="/campaigns" class="portal-link">
-            <span class="link-primary">Campaigns</span>
-            <span class="link-secondary">List</span>
+            <span class="link-primary"><?= $escape($translate('nav.campaigns_primary')) ?></span>
+            <span class="link-secondary"><?= $escape($translate('nav.campaigns_secondary')) ?></span>
         </a>
         <a href="/campaigns/<?= $safeCampaignId ?>" class="portal-link active" aria-current="page">
-            <span class="link-primary">Game</span>
-            <span class="link-secondary">Table</span>
+            <span class="link-primary"><?= $escape($translate('nav.game_primary')) ?></span>
+            <span class="link-secondary"><?= $escape($translate('nav.game_secondary')) ?></span>
         </a>
         <a href="/campaigns/<?= $safeCampaignId ?>/characters" class="portal-link">
-            <span class="link-primary">Characters</span>
-            <span class="link-secondary">Scrolls</span>
+            <span class="link-primary"><?= $escape($translate('nav.characters_primary')) ?></span>
+            <span class="link-secondary"><?= $escape($translate('nav.characters_secondary')) ?></span>
         </a>
     <?php endif; ?>
 </nav>
@@ -62,24 +72,24 @@ ob_start();
 $navbarContent = ob_get_clean();
 ?>
 
-<main class="table-chamber" data-campaign-id="<?= $safeCampaignId ?>" data-roller-name="<?= $safeRollerName ?>">
+<main class="table-chamber" data-campaign-id="<?= $safeCampaignId ?>" data-roller-name="<?= $safeRollerName ?>" data-i18n="<?= $escape($tableJsI18n) ?>">
     <div class="table-shell">
         <header class="table-session-bar">
             <div class="session-heading">
-                <span class="session-eyebrow">Table Session</span>
+                <span class="session-eyebrow"><?= $escape($translate('table.session_eyebrow')) ?></span>
                 <h1 class="session-title"><?= $safeCampaignName ?></h1>
             </div>
 
             <div class="session-bar-actions">
                 <div class="room-code-pill">
-                    <span class="room-code-label">Code</span>
+                    <span class="room-code-label"><?= $escape($translate('campaigns.room_code_label')) ?></span>
                     <code class="room-code-value"><?= $safeRoomCode ?></code>
                     <button
                         type="button"
                         class="room-code-copy"
                         data-copy-code="<?= $safeRoomCode ?>"
-                        aria-label="Copy room code <?= $safeRoomCode ?>"
-                        title="Copy room code"
+                        aria-label="<?= $escape($translate('campaigns.copy_room_code_aria', ['code' => $rawRoomCode])) ?>"
+                        title="<?= $escape($translate('campaigns.copy_room_code_title')) ?>"
                     >
                         <i class="fa-regular fa-copy" aria-hidden="true"></i>
                     </button>
@@ -95,7 +105,7 @@ $navbarContent = ob_get_clean();
                         data-dm-notes-toggle
                     >
                         <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
-                        <span>DM Notes</span>
+                        <span><?= $escape($translate('table.dm_notes_btn')) ?></span>
                         <span class="dm-notes-dot" aria-hidden="true"></span>
                     </button>
                 <?php endif; ?>
@@ -103,17 +113,17 @@ $navbarContent = ob_get_clean();
         </header>
 
         <div class="table-grid">
-            <aside class="party-column" aria-label="Session host and players">
-                <section class="host-card" aria-label="Dungeon Master">
-                    <div class="host-avatar" aria-hidden="true">DM</div>
+            <aside class="party-column" aria-label="<?= $escape($translate('table.party_column_aria')) ?>">
+                <section class="host-card" aria-label="<?= $escape($translate('common.dungeon_master')) ?>">
+                    <div class="host-avatar" aria-hidden="true"><?= $escape($translate('table.dm_short')) ?></div>
                     <div class="host-info">
                         <div class="host-name-row">
                             <span class="host-name"><?= $safeDmName ?></span>
-                            <span class="host-badge">Host</span>
+                            <span class="host-badge"><?= $escape($translate('table.host_badge')) ?></span>
                         </div>
                         <span class="host-status">
                             <span class="host-status-dot" aria-hidden="true"></span>
-                            <span>Active Master</span>
+                            <span><?= $escape($translate('table.host_status')) ?></span>
                         </span>
                     </div>
                 </section>
@@ -122,12 +132,12 @@ $navbarContent = ob_get_clean();
                     <div class="panel-header">
                         <h2 id="players-heading" class="panel-title">
                             <i class="fa-solid fa-users" aria-hidden="true"></i>
-                            <span>Connected Players</span>
+                            <span><?= $escape($translate('table.party_heading')) ?></span>
                         </h2>
-                        <span id="players-active-count" class="active-count-badge"><?= count($players) ?> Active</span>
+                        <span id="players-active-count" class="active-count-badge"><?= $escape($translateChoice('table.players_count', count($players))) ?></span>
                     </div>
 
-                    <p id="players-empty" class="players-empty"<?= $players !== [] ? ' hidden' : '' ?>>No character scrolls in this campaign yet.</p>
+                    <p id="players-empty" class="players-empty"<?= $players !== [] ? ' hidden' : '' ?>><?= $escape($translate('table.players_empty')) ?></p>
 
                     <ul id="players-list" class="players-list"<?= $players === [] ? ' hidden' : '' ?>>
                         <?php foreach ($players as $player): ?>
@@ -135,11 +145,12 @@ $navbarContent = ob_get_clean();
                                 $numericPlayerId = $player->id();
                                 $isOwnCharacter = $isGuest && $guestCharacterId !== null && $numericPlayerId === $guestCharacterId;
                                 $canQuickEdit = !$isGuest || $isOwnCharacter;
-                                $playerId = htmlspecialchars((string) $numericPlayerId, ENT_QUOTES, 'UTF-8');
-                                $playerName = htmlspecialchars($player->name() !== '' ? $player->name() : 'Unnamed Adventurer', ENT_QUOTES, 'UTF-8');
-                                $playerSubtitle = htmlspecialchars((string) ($playerSubtitles[$numericPlayerId] ?? 'Adventurer'), ENT_QUOTES, 'UTF-8');
+                                $playerId = $escape($numericPlayerId);
+                                $rawPlayerName = $player->name() !== '' ? $player->name() : $translate('table.unnamed_adventurer');
+                                $playerName = $escape($rawPlayerName);
+                                $playerSubtitle = $escape($playerSubtitles[$numericPlayerId] ?? $translate('common.adventurer'));
                                 $rawAvatarPath = trim((string) ($player->avatarPath() ?? ''));
-                                $avatarPath = htmlspecialchars($rawAvatarPath, ENT_QUOTES, 'UTF-8');
+                                $avatarPath = $escape($rawAvatarPath);
                                 $playerDefense = $player->defense();
                                 $hpCurrent = $player->hpCurrent();
                                 $hpMax = max(1, $player->hpMax());
@@ -156,7 +167,7 @@ $navbarContent = ob_get_clean();
                                             <div class="player-identity">
                                                 <?php if ($rawAvatarPath !== ''): ?>
                                                     <div class="player-avatar">
-                                                        <img src="<?= $avatarPath ?>" alt="Portrait of <?= $playerName ?>">
+                                                        <img src="<?= $avatarPath ?>" alt="<?= $escape($translate('table.portrait_alt', ['name' => $rawPlayerName])) ?>">
                                                     </div>
                                                 <?php else: ?>
                                                     <div class="player-avatar player-avatar-placeholder" aria-hidden="true">
@@ -167,7 +178,7 @@ $navbarContent = ob_get_clean();
                                                     <div class="player-name-row">
                                                         <h3 class="player-name"><?= $playerName ?></h3>
                                                         <?php if ($isOwnCharacter): ?>
-                                                            <span class="player-you-badge">You</span>
+                                                            <span class="player-you-badge"><?= $escape($translate('table.you_badge')) ?></span>
                                                         <?php endif; ?>
                                                     </div>
                                                     <p class="player-class"><?= $playerSubtitle ?></p>
@@ -175,14 +186,14 @@ $navbarContent = ob_get_clean();
                                             </div>
 
                                             <div class="player-ac">
-                                                <span class="ac-label">DEF</span>
+                                                <span class="ac-label"><?= $escape($translate('table.def_short')) ?></span>
                                                 <strong class="ac-value"><?= $playerDefense ?></strong>
                                             </div>
                                         </div>
 
                                         <div class="player-hp-block">
                                             <div class="player-hp-row">
-                                                <span class="hp-label">HP</span>
+                                                <span class="hp-label"><?= $escape($translate('table.hp_short')) ?></span>
                                                 <span class="hp-numbers">
                                                     <strong><?= $hpCurrent ?></strong> / <?= $hpMax ?>
                                                 </span>
@@ -191,7 +202,7 @@ $navbarContent = ob_get_clean();
                                                 class="hp-bar"
                                                 value="<?= $hpCurrent ?>"
                                                 max="<?= $hpMax ?>"
-                                                aria-label="Hit points for <?= $playerName ?>: <?= $hpCurrent ?> of <?= $hpMax ?>"
+                                                aria-label="<?= $escape($translate('table.hp_aria', ['name' => $rawPlayerName, 'current' => $hpCurrent, 'max' => $hpMax])) ?>"
                                             ></progress>
                                         </div>
                                     </button>
@@ -207,22 +218,23 @@ $navbarContent = ob_get_clean();
                         <div class="dice-heading-group">
                             <h2 id="dice-controller-heading" class="panel-title">
                                 <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
-                                <span>Dice Controller</span>
+                                <span><?= $escape($translate('table.dice_heading')) ?></span>
                             </h2>
-                            <span class="panel-subtitle">Select quantity &amp; roll</span>
+                            <span class="panel-subtitle"><?= $escape($translate('table.dice_subtitle')) ?></span>
                         </div>
 
                         <button type="button" id="reset-dice-btn" class="reset-dice-btn">
                             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-                            <span>Reset Quantities</span>
+                            <span><?= $escape($translate('table.reset_dice_btn')) ?></span>
                         </button>
                     </div>
 
                     <div class="dice-grid">
                         <?php foreach ($diceTypes as $die): ?>
                             <?php
-                            $dieKey = htmlspecialchars((string) $die['key'], ENT_QUOTES, 'UTF-8');
-                            $dieLabel = htmlspecialchars((string) $die['label'], ENT_QUOTES, 'UTF-8');
+                            $dieKey = $escape($die['key']);
+                            $rawDieLabel = (string) $die['label'];
+                            $dieLabel = $escape($rawDieLabel);
                             $dieSides = (int) $die['sides'];
                             $dieQty = (int) $die['qty'];
                             $isSelected = $dieQty > 0;
@@ -245,14 +257,14 @@ $navbarContent = ob_get_clean();
                                         type="button"
                                         class="die-step-btn"
                                         data-step="-1"
-                                        aria-label="Decrease <?= $dieLabel ?> quantity"
+                                        aria-label="<?= $escape($translate('table.decrease_die_aria', ['die' => $rawDieLabel])) ?>"
                                     >-</button>
                                     <span class="die-qty"><?= $dieQty ?></span>
                                     <button
                                         type="button"
                                         class="die-step-btn"
                                         data-step="1"
-                                        aria-label="Increase <?= $dieLabel ?> quantity"
+                                        aria-label="<?= $escape($translate('table.increase_die_aria', ['die' => $rawDieLabel])) ?>"
                                     >+</button>
                                 </div>
                             </div>
@@ -261,7 +273,7 @@ $navbarContent = ob_get_clean();
 
                     <div class="dice-controls-bar">
                         <div class="modifier-field">
-                            <label for="dice-modifier" class="modifier-label">Modifier</label>
+                            <label for="dice-modifier" class="modifier-label"><?= $escape($translate('table.modifier_label')) ?></label>
                             <input
                                 id="dice-modifier"
                                 class="modifier-input"
@@ -274,13 +286,13 @@ $navbarContent = ob_get_clean();
                         </div>
 
                         <div class="formula-readout">
-                            <span class="formula-label">Formula</span>
+                            <span class="formula-label"><?= $escape($translate('table.formula_label')) ?></span>
                             <code id="dice-formula-value" class="formula-value">1d20</code>
                         </div>
 
                         <button type="button" id="roll-tray-btn" class="roll-tray-btn">
                             <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
-                            <span>Roll Dice Tray</span>
+                            <span><?= $escape($translate('table.roll_tray_btn')) ?></span>
                         </button>
                     </div>
                 </section>
@@ -289,7 +301,7 @@ $navbarContent = ob_get_clean();
                     <div class="panel-header">
                         <h2 id="roll-log-heading" class="panel-title">
                             <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
-                            <span>Dice Roll Log</span>
+                            <span><?= $escape($translate('table.roll_log_heading')) ?></span>
                         </h2>
 
                         <div class="roll-log-actions">
@@ -297,16 +309,16 @@ $navbarContent = ob_get_clean();
                                 type="button"
                                 id="refresh-log-btn"
                                 class="refresh-log-btn"
-                                aria-label="Refresh dice roll log"
-                                title="Refresh dice roll log"
+                                aria-label="<?= $escape($translate('table.refresh_log_aria')) ?>"
+                                title="<?= $escape($translate('table.refresh_log_aria')) ?>"
                             >
                                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                                <span>Refresh</span>
+                                <span><?= $escape($translate('table.refresh_btn')) ?></span>
                             </button>
 
                             <?php if (!$isGuest): ?>
                                 <button type="button" id="clear-log-btn" class="clear-log-btn">
-                                    <span>Clear Logs</span>
+                                    <span><?= $escape($translate('table.clear_logs_btn')) ?></span>
                                     <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
                                 </button>
                             <?php endif; ?>
@@ -318,11 +330,11 @@ $navbarContent = ob_get_clean();
                     <ol id="roll-log-list" class="roll-log-list"<?= $rollLog === [] ? ' hidden' : '' ?>>
                         <?php foreach ($rollLog as $entry): ?>
                             <?php
-                            $roller = htmlspecialchars((string) $entry['roller'], ENT_QUOTES, 'UTF-8');
-                            $formula = htmlspecialchars((string) $entry['formula'], ENT_QUOTES, 'UTF-8');
-                            $time = htmlspecialchars((string) $entry['time'], ENT_QUOTES, 'UTF-8');
-                            $createdAt = htmlspecialchars((string) ($entry['created_at'] ?? ''), ENT_QUOTES, 'UTF-8');
-                            $modifier = htmlspecialchars((string) $entry['modifier'], ENT_QUOTES, 'UTF-8');
+                            $roller = $escape($entry['roller']);
+                            $formula = $escape($entry['formula']);
+                            $time = $escape($entry['time']);
+                            $createdAt = $escape($entry['created_at'] ?? '');
+                            $rawModifier = (string) $entry['modifier'];
                             $total = (int) $entry['total'];
                             ?>
                             <li class="roll-entry">
@@ -337,8 +349,8 @@ $navbarContent = ob_get_clean();
                                 <div class="roll-groups">
                                     <?php foreach ($entry['groups'] as $group): ?>
                                         <?php
-                                        $groupType = htmlspecialchars((string) $group['type'], ENT_QUOTES, 'UTF-8');
-                                        $groupSummary = htmlspecialchars((string) $group['summary'], ENT_QUOTES, 'UTF-8');
+                                        $groupType = $escape($group['type']);
+                                        $groupSummary = $escape($group['summary']);
                                         ?>
                                         <div class="roll-group-row">
                                             <div class="roll-group-left">
@@ -358,9 +370,9 @@ $navbarContent = ob_get_clean();
                                 </div>
 
                                 <div class="roll-entry-footer">
-                                    <span class="roll-modifier-pill">Modifier: <?= $modifier ?></span>
+                                    <span class="roll-modifier-pill"><?= $escape($translate('table.modifier_entry', ['value' => $rawModifier])) ?></span>
                                     <span class="roll-total-badge">
-                                        <span class="roll-total-label">Total</span>
+                                        <span class="roll-total-label"><?= $escape($translate('table.total_label')) ?></span>
                                         <strong class="roll-total-value"><?= $total ?></strong>
                                     </span>
                                 </div>
@@ -370,7 +382,7 @@ $navbarContent = ob_get_clean();
 
                     <div id="roll-log-empty" class="roll-log-empty"<?= $rollLog !== [] ? ' hidden' : '' ?>>
                         <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
-                        <p>No rolls recorded yet. Select dice above and roll the tray.</p>
+                        <p><?= $escape($translate('table.roll_log_empty')) ?></p>
                     </div>
                 </section>
             </div>
@@ -383,18 +395,18 @@ $navbarContent = ob_get_clean();
 <?php if (!$isGuest): ?>
     <?php
     $noteTabs = [
-        ['key' => 'story', 'label' => 'Story'],
-        ['key' => 'encounters', 'label' => 'Encounters'],
-        ['key' => 'loot', 'label' => 'Loot'],
-        ['key' => 'notes', 'label' => 'Notes'],
+        ['key' => 'story', 'label' => $translate('table.notes_tab_story')],
+        ['key' => 'encounters', 'label' => $translate('table.notes_tab_encounters')],
+        ['key' => 'loot', 'label' => $translate('table.notes_tab_loot')],
+        ['key' => 'notes', 'label' => $translate('table.notes_tab_notes')],
     ];
-    $initialNoteText = htmlspecialchars((string) ($dmNotes['story'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $initialNoteText = $escape($dmNotes['story'] ?? '');
     ?>
     <aside id="dm-notes-window" class="dm-notes-window" aria-labelledby="dm-notes-heading" hidden>
         <div class="dm-notes-header">
             <div class="dm-notes-title-wrap">
                 <i class="fa-regular fa-note-sticky" aria-hidden="true"></i>
-                <h2 id="dm-notes-heading" class="dm-notes-title">DM Private Notes</h2>
+                <h2 id="dm-notes-heading" class="dm-notes-title"><?= $escape($translate('table.notes_heading')) ?></h2>
             </div>
 
             <div class="dm-notes-controls">
@@ -402,9 +414,9 @@ $navbarContent = ob_get_clean();
                     type="button"
                     id="dm-notes-resize-btn"
                     class="dm-notes-icon-btn"
-                    aria-label="Expand DM notes"
+                    aria-label="<?= $escape($translate('table.notes_expand')) ?>"
                     aria-pressed="false"
-                    title="Expand DM notes"
+                    title="<?= $escape($translate('table.notes_expand')) ?>"
                 >
                     <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
                 </button>
@@ -412,20 +424,20 @@ $navbarContent = ob_get_clean();
                     type="button"
                     id="dm-notes-close-btn"
                     class="dm-notes-icon-btn"
-                    aria-label="Close DM notes"
-                    title="Close DM notes"
+                    aria-label="<?= $escape($translate('table.notes_close')) ?>"
+                    title="<?= $escape($translate('table.notes_close')) ?>"
                 >
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
 
-        <div class="dm-notes-tabs" role="tablist" aria-label="DM note categories">
+        <div class="dm-notes-tabs" role="tablist" aria-label="<?= $escape($translate('table.notes_tabs_aria')) ?>">
             <?php foreach ($noteTabs as $index => $tab): ?>
                 <?php
-                $tabKey = htmlspecialchars($tab['key'], ENT_QUOTES, 'UTF-8');
-                $tabLabel = htmlspecialchars($tab['label'], ENT_QUOTES, 'UTF-8');
-                $defaultContent = htmlspecialchars((string) ($dmNotes[$tab['key']] ?? ''), ENT_QUOTES, 'UTF-8');
+                $tabKey = $escape($tab['key']);
+                $tabLabel = $escape($tab['label']);
+                $defaultContent = $escape($dmNotes[$tab['key']] ?? '');
                 $isActiveTab = $index === 0;
                 ?>
                 <button
@@ -441,19 +453,19 @@ $navbarContent = ob_get_clean();
         </div>
 
         <div class="dm-notes-body">
-            <label for="dm-notes-textarea" class="sr-only">DM private notes</label>
+            <label for="dm-notes-textarea" class="sr-only"><?= $escape($translate('table.notes_textarea_label')) ?></label>
             <textarea
                 id="dm-notes-textarea"
                 class="dm-notes-textarea"
                 maxlength="20000"
-                placeholder="Write private story notes, encounters, loot, or reminders..."
+                placeholder="<?= $escape($translate('table.notes_placeholder')) ?>"
             ><?= $initialNoteText ?></textarea>
         </div>
 
         <div class="dm-notes-footer">
             <span id="dm-notes-status" class="dm-notes-status">
                 <i class="fa-solid fa-check" aria-hidden="true"></i>
-                <span>All changes saved</span>
+                <span><?= $escape($translate('table.notes_all_saved')) ?></span>
             </span>
         </div>
     </aside>
@@ -472,8 +484,8 @@ $navbarContent = ob_get_clean();
                 </div>
                 <div class="quick-scroll-heading">
                     <div class="quick-scroll-title-row">
-                        <h2 id="quick-scroll-title" class="quick-scroll-title">Character Scroll</h2>
-                        <span id="quick-scroll-mode-badge" class="quick-scroll-mode-badge" hidden>View Only</span>
+                        <h2 id="quick-scroll-title" class="quick-scroll-title"><?= $escape($translate('table.quick_default_title')) ?></h2>
+                        <span id="quick-scroll-mode-badge" class="quick-scroll-mode-badge" hidden><?= $escape($translate('table.quick_mode_view')) ?></span>
                     </div>
                     <p id="quick-scroll-subtitle" class="quick-scroll-subtitle"></p>
                 </div>
@@ -482,8 +494,8 @@ $navbarContent = ob_get_clean();
                 type="button"
                 id="quick-scroll-close"
                 class="quick-scroll-close-btn"
-                aria-label="Close character overview"
-                title="Close"
+                aria-label="<?= $escape($translate('table.quick_close_aria')) ?>"
+                title="<?= $escape($translate('table.quick_close_title')) ?>"
             >
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
@@ -491,7 +503,7 @@ $navbarContent = ob_get_clean();
 
         <div id="quick-scroll-loading" class="quick-scroll-state" hidden>
             <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
-            <span>Unfurling character scroll...</span>
+            <span><?= $escape($translate('table.quick_loading')) ?></span>
         </div>
 
         <div id="quick-scroll-error" class="quick-scroll-error" role="alert" hidden></div>
@@ -510,11 +522,11 @@ $navbarContent = ob_get_clean();
                     hidden
                 >
                     <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i>
-                    <span>Open Full Scroll</span>
+                    <span><?= $escape($translate('table.quick_open_full')) ?></span>
                 </a>
                 <button type="submit" form="quick-scroll-form" id="quick-save-btn" class="quick-save-btn" hidden>
                     <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
-                    <span>Save to Scroll</span>
+                    <span><?= $escape($translate('table.quick_save_btn')) ?></span>
                 </button>
             </div>
         </footer>
