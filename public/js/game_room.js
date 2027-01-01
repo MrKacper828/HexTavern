@@ -22,6 +22,22 @@
     const MAX_MODIFIER = 999;
     const TABLE_SYNC_INTERVAL_MS = 5000;
 
+    function tr(key, params = {}, fallback = null) {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, params, chamber, fallback);
+        }
+
+        return fallback !== null ? fallback : key;
+    }
+
+    function trChoice(key, count, params = {}, fallback = null) {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.choice === 'function') {
+            return window.HexTavernI18n.choice(key, count, params, chamber, fallback);
+        }
+
+        return fallback !== null ? fallback : key;
+    }
+
     let isRolling = false;
     let isClearing = false;
     let isRefreshing = false;
@@ -156,22 +172,22 @@
                 }
 
                 copyButton.classList.add('is-copied');
-                copyButton.setAttribute('aria-label', `Copied room code ${code}`);
+                copyButton.setAttribute('aria-label', tr('copied_code_aria', { code }, `Copied room code ${code}`));
                 if (icon) {
                     icon.className = 'fa-solid fa-check';
                 }
-                announce(`Room code ${code} copied to clipboard.`);
+                announce(tr('copied_code_feedback', { code }, `Room code ${code} copied to clipboard.`));
 
                 copyTimer = window.setTimeout(() => {
                     copyButton.classList.remove('is-copied');
-                    copyButton.setAttribute('aria-label', `Copy room code ${code}`);
+                    copyButton.setAttribute('aria-label', tr('copy_code_aria', { code }, `Copy room code ${code}`));
                     if (icon) {
                         icon.className = 'fa-regular fa-copy';
                     }
                     copyTimer = null;
                 }, 1800);
             }).catch(() => {
-                announce('Could not copy room code.');
+                announce(tr('copy_code_error', {}, 'Could not copy room code.'));
             });
         });
     }
@@ -209,7 +225,7 @@
 
     function buildFormula(selectedDice, modifier) {
         if (selectedDice.length === 0) {
-            return 'Select dice to roll';
+            return tr('select_dice_prompt', {}, 'Select dice to roll');
         }
 
         const diceTerms = selectedDice.map((die) => `${die.qty}d${die.sides}`);
@@ -245,7 +261,7 @@
         }
 
         updateFormula();
-        announce('Dice quantities reset.');
+        announce(tr('dice_reset_feedback', {}, 'Dice quantities reset.'));
     }
 
     function createRollEntryElement(entryData) {
@@ -327,14 +343,14 @@
         const modifierText = typeof entryData.formatted_modifier === 'string'
             ? entryData.formatted_modifier
             : formatSignedModifier(Number(entryData.modifier) || 0);
-        modifierPill.textContent = `Modifier: ${modifierText}`;
+        modifierPill.textContent = tr('modifier_entry', { value: modifierText }, `Modifier: ${modifierText}`);
 
         const totalBadge = document.createElement('span');
         totalBadge.className = 'roll-total-badge';
 
         const totalLabel = document.createElement('span');
         totalLabel.className = 'roll-total-label';
-        totalLabel.textContent = 'Total';
+        totalLabel.textContent = tr('total_label', {}, 'Total');
 
         const totalStrong = document.createElement('strong');
         totalStrong.className = 'roll-total-value';
@@ -364,10 +380,10 @@
         const playerId = String(player.id ?? '');
         const playerName = (typeof player.name === 'string' && player.name.trim() !== '')
             ? player.name
-            : 'Unnamed Adventurer';
+            : tr('unnamed_adventurer', {}, 'Unnamed Adventurer');
         const playerSubtitle = (typeof player.subtitle === 'string' && player.subtitle.trim() !== '')
             ? player.subtitle
-            : 'Adventurer';
+            : tr('default_subtitle', {}, 'Adventurer');
         const avatarPath = (typeof player.avatar_path === 'string' && player.avatar_path.trim() !== '')
             ? player.avatar_path.trim()
             : '';
@@ -395,7 +411,7 @@
             avatarWrap.className = 'player-avatar';
             const img = document.createElement('img');
             img.src = avatarPath;
-            img.alt = `Portrait of ${playerName}`;
+            img.alt = tr('portrait_alt', { name: playerName }, `Portrait of ${playerName}`);
             avatarWrap.appendChild(img);
         } else {
             avatarWrap.className = 'player-avatar player-avatar-placeholder';
@@ -419,7 +435,7 @@
         if (isOwnCharacter) {
             const youBadge = document.createElement('span');
             youBadge.className = 'player-you-badge';
-            youBadge.textContent = 'You';
+            youBadge.textContent = tr('you_badge', {}, 'You');
             nameRow.appendChild(youBadge);
         }
 
@@ -435,7 +451,7 @@
 
         const acLabel = document.createElement('span');
         acLabel.className = 'ac-label';
-        acLabel.textContent = 'DEF';
+        acLabel.textContent = tr('def_short', {}, 'DEF');
 
         const acValue = document.createElement('strong');
         acValue.className = 'ac-value';
@@ -452,7 +468,7 @@
 
         const hpLabel = document.createElement('span');
         hpLabel.className = 'hp-label';
-        hpLabel.textContent = 'HP';
+        hpLabel.textContent = tr('hp_short', {}, 'HP');
 
         const hpNumbers = document.createElement('span');
         hpNumbers.className = 'hp-numbers';
@@ -466,7 +482,10 @@
         hpProgress.className = 'hp-bar';
         hpProgress.value = hpCurrent;
         hpProgress.max = hpMax;
-        hpProgress.setAttribute('aria-label', `Hit points for ${playerName}: ${hpCurrent} of ${hpMax}`);
+        hpProgress.setAttribute(
+            'aria-label',
+            tr('hp_aria', { name: playerName, current: hpCurrent, max: hpMax }, `Hit points for ${playerName}: ${hpCurrent} of ${hpMax}`),
+        );
 
         hpBlock.append(hpRow, hpProgress);
         cardBtn.append(top, hpBlock);
@@ -488,7 +507,7 @@
         lastPlayersSignature = nextSignature;
 
         if (playersCountEl) {
-            playersCountEl.textContent = `${players.length} Active`;
+            playersCountEl.textContent = trChoice('players_count', players.length, {}, `${players.length} Characters`);
         }
 
         const hasPlayers = players.length > 0;
@@ -573,7 +592,7 @@
             if (!response.ok || !data || data.ok !== true || !data.roll) {
                 const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
-                    : 'Could not record dice roll. Please try again.';
+                    : tr('roll_error', {}, 'Could not record dice roll. Please try again.');
                 setRollError(errMsg);
                 announce(errMsg);
                 return;
@@ -584,9 +603,9 @@
             rollLogList.prepend(entryElement);
             rollLogList.scrollTop = 0;
             syncLogVisibility();
-            announce(`Rolled ${data.roll.formula}. Total: ${data.roll.total}.`);
+            announce(tr('roll_announced', { formula: data.roll.formula, total: data.roll.total }, `Rolled ${data.roll.formula}. Total: ${data.roll.total}.`));
         } catch (networkError) {
-            const errMsg = 'Network error while recording dice roll.';
+            const errMsg = tr('roll_network_error', {}, 'Network error while recording dice roll.');
             setRollError(errMsg);
             announce(errMsg);
         } finally {
@@ -632,7 +651,7 @@
                 if (!silent) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
-                        : 'Could not refresh table state.';
+                        : tr('refresh_error', {}, 'Could not refresh table state.');
                     setRollError(errMsg);
                     announce(errMsg);
                 }
@@ -648,11 +667,11 @@
 
             if (!silent) {
                 setRollError('');
-                announce('Game table refreshed.');
+                announce(tr('table_refreshed', {}, 'Game table refreshed.'));
             }
         } catch (networkError) {
             if (!silent) {
-                const errMsg = 'Network error while refreshing game table.';
+                const errMsg = tr('refresh_network_error', {}, 'Network error while refreshing game table.');
                 setRollError(errMsg);
                 announce(errMsg);
             }
@@ -692,7 +711,7 @@
                 rollLogList.replaceChildren();
                 syncLogVisibility();
                 setRollError('');
-                announce('Dice roll log cleared.');
+                announce(tr('clear_log_feedback', {}, 'Dice roll log cleared.'));
                 return;
             }
 
@@ -709,11 +728,11 @@
 
             const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                 ? data.error
-                : 'Could not clear dice roll log.';
+                : tr('clear_log_error', {}, 'Could not clear dice roll log.');
             setRollError(errMsg);
             announce(errMsg);
         } catch (networkError) {
-            const errMsg = 'Network error while clearing dice roll log.';
+            const errMsg = tr('clear_log_network_error', {}, 'Network error while clearing dice roll log.');
             setRollError(errMsg);
             announce(errMsg);
         } finally {
@@ -806,7 +825,7 @@
             const currentSeq = saveSequence[tabKey];
 
             if (tabKey === activeTab) {
-                setStatus('saving', 'Saving...');
+                setStatus('saving', tr('notes_saving', {}, 'Saving...'));
             }
 
             const bodyString = JSON.stringify({
@@ -850,7 +869,7 @@
                     if (tabKey === activeTab && currentSeq === saveSequence[tabKey]) {
                         const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                             ? data.error
-                            : 'Could not save note.';
+                            : tr('notes_save_error', {}, 'Could not save note.');
                         setStatus('error', errMsg);
                     }
                     return;
@@ -869,11 +888,11 @@
                             ? data.note.updated_time
                             : formatTime(new Date()),
                     );
-                    setStatus('saved', `Saved at ${updatedTime}`);
+                    setStatus('saved', tr('notes_saved_at', { time: updatedTime }, `Saved at ${updatedTime}`));
                 }
             } catch (networkError) {
                 if (tabKey === activeTab && currentSeq === saveSequence[tabKey]) {
-                    setStatus('error', 'Could not save note. Check your connection.');
+                    setStatus('error', tr('notes_network_error', {}, 'Could not save note. Check your connection.'));
                 }
             }
         }
@@ -904,9 +923,9 @@
             notesTextarea.value = notesData[activeTab];
 
             if (notesData[activeTab] !== savedNotes[activeTab]) {
-                setStatus('saving', 'Unsaved changes');
+                setStatus('saving', tr('notes_unsaved', {}, 'Unsaved changes'));
             } else {
-                setStatus('saved', 'All changes saved');
+                setStatus('saved', tr('notes_all_saved', {}, 'All changes saved'));
             }
         }
 
@@ -928,7 +947,9 @@
             const isExpanded = notesWindow.classList.toggle('is-expanded');
 
             if (resizeBtn) {
-                const label = isExpanded ? 'Shrink DM notes' : 'Expand DM notes';
+                const label = isExpanded
+                    ? tr('notes_shrink', {}, 'Shrink DM notes')
+                    : tr('notes_expand', {}, 'Expand DM notes');
                 resizeBtn.setAttribute('aria-pressed', String(isExpanded));
                 resizeBtn.setAttribute('aria-label', label);
                 resizeBtn.setAttribute('title', label);
@@ -972,7 +993,7 @@
         notesTextarea.addEventListener('input', () => {
             const tabKey = activeTab;
             notesData[tabKey] = notesTextarea.value;
-            setStatus('saving', 'Saving...');
+            setStatus('saving', tr('notes_saving', {}, 'Saving...'));
 
             clearTabTimer(tabKey);
             saveTimers[tabKey] = window.setTimeout(() => {
@@ -1108,7 +1129,7 @@
                 avatarEl.classList.remove('quick-scroll-avatar-placeholder');
                 const img = document.createElement('img');
                 img.src = avatarPath;
-                img.alt = `Portrait of ${name}`;
+                img.alt = tr('portrait_alt', { name }, `Portrait of ${name}`);
                 avatarEl.appendChild(img);
                 return;
             }
@@ -1162,7 +1183,9 @@
 
             const text = document.createElement('p');
             text.className = 'quick-info-text';
-            text.textContent = bodyText && bodyText.trim() !== '' ? bodyText : 'Not specified';
+            text.textContent = bodyText && bodyText.trim() !== ''
+                ? bodyText
+                : tr('quick_not_specified', {}, 'Not specified');
 
             box.append(label, text);
             return box;
@@ -1192,7 +1215,7 @@
         }
 
         function buildReadOnlyBody(character) {
-            const combatSection = makeSection('Combat Status');
+            const combatSection = makeSection(tr('quick_combat_status', {}, 'Combat Status'));
             const combatGrid = document.createElement('div');
             combatGrid.className = 'quick-combat-grid';
 
@@ -1202,33 +1225,37 @@
             hpProgress.className = 'quick-hp-bar';
             hpProgress.value = hpCurrent;
             hpProgress.max = hpMax;
-            hpProgress.setAttribute('aria-label', `Hit points: ${hpCurrent} of ${hpMax}`);
+            hpProgress.setAttribute(
+                'aria-label',
+                tr('quick_hp_aria_short', { current: hpCurrent, max: hpMax }, `Hit points: ${hpCurrent} of ${hpMax}`),
+            );
 
             combatGrid.append(
-                makeStatTile('Hit Points', `${hpCurrent} / ${hpMax}`, hpProgress),
-                makeStatTile('Defense', String(character.defense ?? 10)),
-                makeStatTile('Speed', String(character.speed ?? 10)),
-                makeStatTile('Size', String(character.size || '1')),
+                makeStatTile(tr('quick_hit_points', {}, 'Hit Points'), `${hpCurrent} / ${hpMax}`, hpProgress),
+                makeStatTile(tr('quick_defense', {}, 'Defense'), String(character.defense ?? 10)),
+                makeStatTile(tr('quick_speed', {}, 'Speed'), String(character.speed ?? 10)),
+                makeStatTile(tr('quick_size', {}, 'Size'), String(character.size || '1')),
             );
             combatSection.appendChild(combatGrid);
 
-            const gearSection = makeSection('Visible Equipment');
+            const gearSection = makeSection(tr('quick_visible_equipment', {}, 'Visible Equipment'));
             const gearGrid = document.createElement('div');
             gearGrid.className = 'quick-info-grid';
             const visibleWeapons = Array.isArray(character.visible_weapons) ? character.visible_weapons : [];
+            const noneVisible = tr('quick_none_visible', {}, 'None visible');
             gearGrid.append(
-                makeInfoBox('Armor', character.armor_name || 'None visible', false),
-                makeInfoBox('Shield', character.shield_name || 'None visible', false),
-                makeInfoBox('Carried Weapons', visibleWeapons.length > 0 ? visibleWeapons.join(', ') : 'None visible', true),
+                makeInfoBox(tr('quick_armor', {}, 'Armor'), character.armor_name || noneVisible, false),
+                makeInfoBox(tr('quick_shield', {}, 'Shield'), character.shield_name || noneVisible, false),
+                makeInfoBox(tr('quick_carried_weapons', {}, 'Carried Weapons'), visibleWeapons.length > 0 ? visibleWeapons.join(', ') : noneVisible, true),
             );
             gearSection.appendChild(gearGrid);
 
-            const identitySection = makeSection('Appearance & Languages');
+            const identitySection = makeSection(tr('quick_appearance_languages', {}, 'Appearance & Languages'));
             const identityGrid = document.createElement('div');
             identityGrid.className = 'quick-info-grid';
             identityGrid.append(
-                makeInfoBox('Appearance', character.appearance || 'No visible description recorded.', true),
-                makeInfoBox('Languages', character.languages || 'Common', true),
+                makeInfoBox(tr('quick_appearance', {}, 'Appearance'), character.appearance || tr('quick_no_appearance', {}, 'No visible description recorded.'), true),
+                makeInfoBox(tr('quick_languages', {}, 'Languages'), character.languages || tr('quick_default_language', {}, 'Common'), true),
             );
             identitySection.appendChild(identityGrid);
 
@@ -1249,8 +1276,8 @@
 
             const metaParts = [];
             if (typeKey === 'spell') {
-                const rankLabel = `Rank ${Number(item.spell_rank ?? 0)}`;
-                metaParts.push(rankLabel);
+                const rankNumber = Number(item.spell_rank ?? 0);
+                metaParts.push(tr('quick_spell_rank', { rank: rankNumber }, `Rank ${rankNumber}`));
                 if (item.tradition) {
                     metaParts.push(item.tradition);
                 }
@@ -1292,7 +1319,7 @@
                 decBtn.type = 'button';
                 decBtn.className = 'quick-step-btn';
                 decBtn.setAttribute('data-quick-step', '-1');
-                decBtn.setAttribute('aria-label', `Decrease ${item.name} uses`);
+                decBtn.setAttribute('aria-label', tr('quick_decrease_uses_aria', { name: item.name || '' }, `Decrease ${item.name} uses`));
                 decBtn.textContent = '-';
 
                 const readout = document.createElement('span');
@@ -1303,7 +1330,7 @@
                 incBtn.type = 'button';
                 incBtn.className = 'quick-step-btn';
                 incBtn.setAttribute('data-quick-step', '1');
-                incBtn.setAttribute('aria-label', `Increase ${item.name} uses`);
+                incBtn.setAttribute('aria-label', tr('quick_increase_uses_aria', { name: item.name || '' }, `Increase ${item.name} uses`));
                 incBtn.textContent = '+';
 
                 controls.append(decBtn, readout, incBtn);
@@ -1311,7 +1338,7 @@
             } else {
                 const passiveBadge = document.createElement('span');
                 passiveBadge.className = 'quick-ref-badge';
-                passiveBadge.textContent = 'At Will';
+                passiveBadge.textContent = tr('quick_at_will', {}, 'At Will');
                 row.appendChild(passiveBadge);
             }
 
@@ -1324,7 +1351,7 @@
             form.className = 'quick-scroll-form';
             form.noValidate = true;
 
-            const vitalsSection = makeSection('Quick Vitals & Taint');
+            const vitalsSection = makeSection(tr('quick_vitals_section', {}, 'Quick Vitals & Taint'));
             const vitalsTop = document.createElement('div');
             vitalsTop.className = 'quick-edit-vitals';
 
@@ -1333,7 +1360,7 @@
 
             const hpLabel = document.createElement('span');
             hpLabel.className = 'quick-stat-label';
-            hpLabel.textContent = 'Hit Points (Current / Max)';
+            hpLabel.textContent = tr('quick_hp_current_max', {}, 'Hit Points (Current / Max)');
 
             const hpControls = document.createElement('div');
             hpControls.className = 'quick-hp-controls';
@@ -1342,7 +1369,7 @@
             hpDec.type = 'button';
             hpDec.className = 'quick-step-btn';
             hpDec.setAttribute('data-hp-step', '-1');
-            hpDec.setAttribute('aria-label', 'Decrease current HP by 1');
+            hpDec.setAttribute('aria-label', tr('quick_hp_dec_aria', {}, 'Decrease current HP by 1'));
             hpDec.textContent = '-1';
 
             const hpCurrentInput = document.createElement('input');
@@ -1353,7 +1380,7 @@
             hpCurrentInput.max = '9999';
             hpCurrentInput.value = String(character.hp_current ?? 0);
             hpCurrentInput.className = 'quick-number-input is-hp-current';
-            hpCurrentInput.setAttribute('aria-label', 'Current HP');
+            hpCurrentInput.setAttribute('aria-label', tr('quick_hp_current_aria', {}, 'Current HP'));
 
             const slash = document.createElement('span');
             slash.className = 'counter-slash';
@@ -1368,13 +1395,13 @@
             hpMaxInput.max = '9999';
             hpMaxInput.value = String(character.hp_max ?? 1);
             hpMaxInput.className = 'quick-number-input';
-            hpMaxInput.setAttribute('aria-label', 'Max HP');
+            hpMaxInput.setAttribute('aria-label', tr('quick_hp_max_aria', {}, 'Max HP'));
 
             const hpInc = document.createElement('button');
             hpInc.type = 'button';
             hpInc.className = 'quick-step-btn';
             hpInc.setAttribute('data-hp-step', '1');
-            hpInc.setAttribute('aria-label', 'Increase current HP by 1');
+            hpInc.setAttribute('aria-label', tr('quick_hp_inc_aria', {}, 'Increase current HP by 1'));
             hpInc.textContent = '+1';
 
             hpControls.append(hpDec, hpCurrentInput, slash, hpMaxInput, hpInc);
@@ -1382,23 +1409,23 @@
 
             vitalsTop.append(
                 hpCard,
-                makeNumberInputCard('Defense', 'defense', character.defense ?? 10, 0, 999),
-                makeNumberInputCard('Speed', 'speed', character.speed ?? 10, 0, 999),
-                makeNumberInputCard('Healing Rate', 'healing_rate', character.healing_rate ?? 0, 0, 999),
+                makeNumberInputCard(tr('quick_defense', {}, 'Defense'), 'defense', character.defense ?? 10, 0, 999),
+                makeNumberInputCard(tr('quick_speed', {}, 'Speed'), 'speed', character.speed ?? 10, 0, 999),
+                makeNumberInputCard(tr('quick_healing_rate', {}, 'Healing Rate'), 'healing_rate', character.healing_rate ?? 0, 0, 999),
             );
 
             const vitalsBottom = document.createElement('div');
             vitalsBottom.className = 'quick-edit-secondary';
             vitalsBottom.append(
-                makeNumberInputCard('Insanity', 'insanity', character.insanity ?? 0, 0, 99, { isTaint: true }),
-                makeNumberInputCard('Corruption', 'corruption', character.corruption ?? 0, 0, 99, { isTaint: true }),
-                makeStatTile('Size', String(character.size || '1')),
+                makeNumberInputCard(tr('quick_insanity', {}, 'Insanity'), 'insanity', character.insanity ?? 0, 0, 99, { isTaint: true }),
+                makeNumberInputCard(tr('quick_corruption', {}, 'Corruption'), 'corruption', character.corruption ?? 0, 0, 99, { isTaint: true }),
+                makeStatTile(tr('quick_size', {}, 'Size'), String(character.size || '1')),
             );
 
             vitalsSection.append(vitalsTop, vitalsBottom);
             form.appendChild(vitalsSection);
 
-            const attrsSection = makeSection('Attributes & Combat Reference');
+            const attrsSection = makeSection(tr('quick_attrs_section', {}, 'Attributes & Combat Reference'));
             const attrsRow = document.createElement('div');
             attrsRow.className = 'quick-attrs-row';
 
@@ -1417,7 +1444,7 @@
 
                 const score = document.createElement('span');
                 score.className = 'quick-attr-score';
-                score.textContent = `Score ${attr.score ?? 10}`;
+                score.textContent = tr('quick_score_label', { score: attr.score ?? 10 }, `Score ${attr.score ?? 10}`);
 
                 chip.append(lbl, mod, score);
                 attrsRow.appendChild(chip);
@@ -1427,38 +1454,42 @@
             percChip.className = 'quick-attr-chip';
             const percLbl = document.createElement('span');
             percLbl.className = 'quick-stat-label';
-            percLbl.textContent = 'PER';
+            percLbl.textContent = tr('quick_per_short', {}, 'PER');
             const percVal = document.createElement('strong');
             percVal.className = 'quick-attr-mod';
             percVal.textContent = String(character.perception ?? 10);
             const percSub = document.createElement('span');
             percSub.className = 'quick-attr-score';
-            percSub.textContent = 'Perception';
+            percSub.textContent = tr('quick_perception', {}, 'Perception');
             percChip.append(percLbl, percVal, percSub);
 
             const powerChip = document.createElement('div');
             powerChip.className = 'quick-attr-chip';
             const powerLbl = document.createElement('span');
             powerLbl.className = 'quick-stat-label';
-            powerLbl.textContent = 'PWR';
+            powerLbl.textContent = tr('quick_pwr_short', {}, 'PWR');
             const powerVal = document.createElement('strong');
             powerVal.className = 'quick-attr-mod';
             powerVal.textContent = String(character.power ?? 0);
             const powerSub = document.createElement('span');
             powerSub.className = 'quick-attr-score';
-            powerSub.textContent = 'Power';
+            powerSub.textContent = tr('quick_power', {}, 'Power');
             powerChip.append(powerLbl, powerVal, powerSub);
 
             attrsRow.append(percChip, powerChip);
             attrsSection.appendChild(attrsRow);
             form.appendChild(attrsSection);
 
-            const weaponsSection = makeSection('Weapons & Attacks');
+            const weaponsSection = makeSection(tr('quick_weapons_section', {}, 'Weapons & Attacks'));
             const weaponsList = document.createElement('div');
             weaponsList.className = 'quick-ref-list';
             const weapons = Array.isArray(character.weapons) ? character.weapons : [];
             if (weapons.length === 0) {
-                weaponsList.appendChild(makeInfoBox('Equipped Weapons', 'No weapons recorded yet. Add them in Full Scroll.', true));
+                weaponsList.appendChild(makeInfoBox(
+                    tr('quick_equipped_weapons', {}, 'Equipped Weapons'),
+                    tr('quick_no_weapons', {}, 'No weapons recorded yet. Add them in Full Scroll.'),
+                    true,
+                ));
             } else {
                 weapons.forEach((weapon) => {
                     const row = document.createElement('div');
@@ -1472,8 +1503,11 @@
                     wName.textContent = weapon.name || '';
                     main.appendChild(wName);
 
-                    const metaBits = [weapon.grip, weapon.damage ? `Dmg ${weapon.damage}` : '', weapon.properties]
-                        .filter((part) => part && part.trim() !== '');
+                    const metaBits = [
+                        weapon.grip,
+                        weapon.damage ? tr('quick_dmg_label', { damage: weapon.damage }, `Dmg ${weapon.damage}`) : '',
+                        weapon.properties,
+                    ].filter((part) => part && part.trim() !== '');
                     if (metaBits.length > 0) {
                         const wMeta = document.createElement('span');
                         wMeta.className = 'quick-ref-meta';
@@ -1486,7 +1520,7 @@
                     if (weapon.attack_bonus && weapon.attack_bonus.trim() !== '') {
                         const hitBadge = document.createElement('span');
                         hitBadge.className = 'quick-ref-badge';
-                        hitBadge.textContent = `${weapon.attack_bonus} to hit`;
+                        hitBadge.textContent = tr('quick_to_hit', { bonus: weapon.attack_bonus }, `${weapon.attack_bonus} to hit`);
                         row.appendChild(hitBadge);
                     }
 
@@ -1498,7 +1532,7 @@
 
             const features = Array.isArray(character.features) ? character.features : [];
             if (features.length > 0) {
-                const featuresSection = makeSection('Trackable Features');
+                const featuresSection = makeSection(tr('quick_features_section', {}, 'Trackable Features'));
                 const featuresList = document.createElement('div');
                 featuresList.className = 'quick-ref-list';
                 features.forEach((feature) => {
@@ -1510,7 +1544,7 @@
 
             const spells = Array.isArray(character.spells) ? character.spells : [];
             if (spells.length > 0) {
-                const spellsSection = makeSection('Spells & Castings');
+                const spellsSection = makeSection(tr('quick_spells_section', {}, 'Spells & Castings'));
                 const spellsList = document.createElement('div');
                 spellsList.className = 'quick-ref-list';
                 spells.forEach((spell) => {
@@ -1521,7 +1555,7 @@
             }
 
             form.addEventListener('input', () => {
-                setStatus('Unsaved changes', 'is-dirty');
+                setStatus(tr('quick_unsaved', {}, 'Unsaved changes'), 'is-dirty');
             });
 
             form.addEventListener('click', (event) => {
@@ -1532,7 +1566,7 @@
                     const currVal = Math.max(0, Number.parseInt(hpCurrentInput.value || '0', 10) || 0);
                     const nextVal = Math.max(0, Math.min(maxVal, currVal + delta));
                     hpCurrentInput.value = String(nextVal);
-                    setStatus('Unsaved changes', 'is-dirty');
+                    setStatus(tr('quick_unsaved', {}, 'Unsaved changes'), 'is-dirty');
                     return;
                 }
 
@@ -1553,7 +1587,7 @@
                     if (readout) {
                         readout.textContent = `${nextVal} / ${usesMax}`;
                     }
-                    setStatus('Unsaved changes', 'is-dirty');
+                    setStatus(tr('quick_unsaved', {}, 'Unsaved changes'), 'is-dirty');
                 }
             });
 
@@ -1595,7 +1629,10 @@
             if (hpProgressEl) {
                 hpProgressEl.value = hpCurrent;
                 hpProgressEl.max = hpMax;
-                hpProgressEl.setAttribute('aria-label', `Hit points for ${character.name}: ${hpCurrent} of ${hpMax}`);
+                hpProgressEl.setAttribute(
+                    'aria-label',
+                    tr('hp_aria', { name: character.name || '', current: hpCurrent, max: hpMax }, `Hit points for ${character.name}: ${hpCurrent} of ${hpMax}`),
+                );
             }
         }
 
@@ -1609,7 +1646,7 @@
                 saveBtnEl.disabled = true;
             }
             setError('');
-            setStatus('Saving...', 'is-dirty');
+            setStatus(tr('quick_saving', {}, 'Saving...'), 'is-dirty');
 
             const readIntField = (fieldName, fallback) => {
                 const input = form.elements.namedItem(fieldName);
@@ -1669,20 +1706,21 @@
                 if (!response.ok || !data || data.ok !== true || !data.character) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
-                        : 'Could not save changes to character scroll.';
+                        : tr('quick_save_error', {}, 'Could not save changes to character scroll.');
                     setError(errMsg);
-                    setStatus('Save failed', 'is-dirty');
+                    setStatus(tr('quick_save_failed', {}, 'Save failed'), 'is-dirty');
                     return;
                 }
 
                 activeCharacter = data.character;
                 buildQuickEditBody(activeCharacter);
                 syncPlayerCardInTable(activeCharacter);
-                setStatus(`Saved to scroll at ${formatTime(new Date())}`, 'is-saved');
-                announce(`Updated ${activeCharacter.name} on character scroll.`);
+                const savedTime = formatTime(new Date());
+                setStatus(tr('quick_saved_at', { time: savedTime }, `Saved to scroll at ${savedTime}`), 'is-saved');
+                announce(tr('quick_updated_feedback', { name: activeCharacter.name || '' }, `Updated ${activeCharacter.name} on character scroll.`));
             } catch (networkError) {
-                setError('Network error while saving character scroll.');
-                setStatus('Save failed', 'is-dirty');
+                setError(tr('quick_save_network_error', {}, 'Network error while saving character scroll.'));
+                setStatus(tr('quick_save_failed', {}, 'Save failed'), 'is-dirty');
             } finally {
                 isSaving = false;
                 if (saveBtnEl) {
@@ -1694,17 +1732,22 @@
         function renderCharacter(character) {
             activeCharacter = character;
 
+            const defaultTitle = tr('quick_default_title', {}, 'Character Scroll');
+            const defaultCharName = tr('quick_default_character', {}, 'Character');
+
             if (titleEl) {
-                titleEl.textContent = character.name || 'Character Scroll';
+                titleEl.textContent = character.name || defaultTitle;
             }
             if (subtitleEl) {
                 subtitleEl.textContent = character.subtitle || '';
             }
-            renderAvatar(character.avatar_path, character.name || 'Character');
+            renderAvatar(character.avatar_path, character.name || defaultCharName);
 
             const isEditable = Boolean(character.can_edit);
             if (modeBadgeEl) {
-                modeBadgeEl.textContent = isEditable ? 'Quick Edit' : 'View Only';
+                modeBadgeEl.textContent = isEditable
+                    ? tr('quick_mode_edit', {}, 'Quick Edit')
+                    : tr('quick_mode_view', {}, 'View Only');
                 modeBadgeEl.classList.toggle('is-editable', isEditable);
                 modeBadgeEl.classList.toggle('is-readonly', !isEditable);
                 modeBadgeEl.hidden = false;
@@ -1712,7 +1755,7 @@
 
             if (isEditable) {
                 buildQuickEditBody(character);
-                setStatus('Changes sync to full character scroll on save.', null);
+                setStatus(tr('quick_sync_hint', {}, 'Changes sync to full character scroll on save.'), null);
                 if (fullLinkEl && character.full_scroll_url) {
                     fullLinkEl.href = character.full_scroll_url;
                     fullLinkEl.hidden = false;
@@ -1723,7 +1766,7 @@
                 }
             } else {
                 buildReadOnlyBody(character);
-                setStatus('Companion view — private history, inventory & taint are hidden.', null);
+                setStatus(tr('quick_companion_hint', {}, 'Companion view — private history, inventory & taint are hidden.'), null);
                 if (fullLinkEl) {
                     fullLinkEl.hidden = true;
                 }
@@ -1752,7 +1795,8 @@
             activeCharacter = null;
 
             if (titleEl) {
-                titleEl.textContent = triggerButton.getAttribute('data-character-name') || 'Character Scroll';
+                titleEl.textContent = triggerButton.getAttribute('data-character-name')
+                    || tr('quick_default_title', {}, 'Character Scroll');
             }
             if (subtitleEl) {
                 subtitleEl.textContent = '';
@@ -1760,7 +1804,7 @@
             if (modeBadgeEl) {
                 modeBadgeEl.hidden = true;
             }
-            renderAvatar(null, 'Character');
+            renderAvatar(null, tr('quick_default_character', {}, 'Character'));
             setError('');
             if (loadingEl) {
                 loadingEl.hidden = false;
@@ -1806,7 +1850,7 @@
                 if (!response.ok || !data || data.ok !== true || !data.character) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
-                        : 'Could not load this character scroll.';
+                        : tr('quick_load_error', {}, 'Could not load this character scroll.');
                     setError(errMsg);
                     return;
                 }
@@ -1819,7 +1863,7 @@
                 if (loadingEl) {
                     loadingEl.hidden = true;
                 }
-                setError('Network error while loading character scroll.');
+                setError(tr('quick_load_network_error', {}, 'Network error while loading character scroll.'));
             }
         }
 

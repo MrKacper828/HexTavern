@@ -1,6 +1,13 @@
-// Obsługa przełączania motywu (Dark / Light)
 (function () {
     const storageKey = 'theme';
+
+    const translate = (key, fallback) => {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, {}, null, fallback);
+        }
+
+        return fallback;
+    };
 
     const updateThemeUI = (btn, theme) => {
         if (!btn) return;
@@ -9,8 +16,18 @@
             icon.className = theme === 'light' ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
         }
         const isLight = theme === 'light';
-        btn.setAttribute('title', isLight ? 'Zmień motyw na ciemny' : 'Zmień motyw na jasny');
-        btn.setAttribute('aria-label', isLight ? 'Włącz tryb ciemny' : 'Włącz tryb jasny');
+        btn.setAttribute(
+            'title',
+            isLight
+                ? translate('theme_to_dark_title', 'Switch to dark theme')
+                : translate('theme_to_light_title', 'Switch to light theme'),
+        );
+        btn.setAttribute(
+            'aria-label',
+            isLight
+                ? translate('theme_to_dark_aria', 'Enable dark mode')
+                : translate('theme_to_light_aria', 'Enable light mode'),
+        );
     };
 
     const initThemeToggle = () => {
@@ -28,6 +45,7 @@
             try {
                 localStorage.setItem(storageKey, nextTheme);
             } catch (error) {
+                // Ignore storage errors when localStorage is unavailable.
             }
 
             updateThemeUI(themeToggleBtn, nextTheme);

@@ -28,6 +28,14 @@
     let isLoading = false;
     let isDeleting = false;
 
+    function tr(key, params = {}, fallback = null) {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, params, chamber, fallback);
+        }
+
+        return fallback !== null ? fallback : key;
+    }
+
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? (meta.getAttribute('content') || '') : '';
@@ -106,54 +114,56 @@
         const isBlocked = Boolean(user.is_blocked);
         const isAdminRole = user.role === 'admin';
 
-        const tr = document.createElement('tr');
-        tr.setAttribute('data-user-id', String(user.id));
+        const trEl = document.createElement('tr');
+        trEl.setAttribute('data-user-id', String(user.id));
         if (isBlocked) {
-            tr.classList.add('is-suspended');
+            trEl.classList.add('is-suspended');
         }
 
-        const userTd = createCell('User');
+        const userTd = createCell(tr('col_user', {}, 'User'));
         const nameWrap = document.createElement('div');
         nameWrap.className = 'user-name-cell';
         const usernameEl = document.createElement('span');
         usernameEl.className = 'user-username';
-        usernameEl.textContent = user.username || 'Unknown';
+        usernameEl.textContent = user.username || tr('unknown_user', {}, 'Unknown');
         nameWrap.appendChild(usernameEl);
         if (isSelf) {
             const youBadge = document.createElement('span');
             youBadge.className = 'user-you-badge';
-            youBadge.textContent = 'You';
+            youBadge.textContent = tr('you_badge', {}, 'You');
             nameWrap.appendChild(youBadge);
         }
         userTd.appendChild(nameWrap);
 
-        const emailTd = createCell('Email', 'user-email-cell');
+        const emailTd = createCell(tr('col_email', {}, 'Email'), 'user-email-cell');
         emailTd.textContent = user.email || '';
 
-        const roleTd = createCell('Role');
+        const roleTd = createCell(tr('col_role', {}, 'Role'));
         const roleBadge = document.createElement('span');
         roleBadge.className = isAdminRole ? 'role-badge is-admin' : 'role-badge is-dm';
-        roleBadge.textContent = isAdminRole ? 'Admin' : 'DM';
+        roleBadge.textContent = isAdminRole ? tr('role_admin', {}, 'Admin') : tr('role_dm', {}, 'DM');
         roleTd.appendChild(roleBadge);
 
-        const campaignsTd = createCell('Campaigns');
+        const campaignsTd = createCell(tr('col_campaigns', {}, 'Campaigns'));
         campaignsTd.textContent = String(user.campaign_count ?? 0);
 
-        const statusTd = createCell('Status');
+        const statusTd = createCell(tr('col_status', {}, 'Status'));
         const statusBadge = document.createElement('span');
         statusBadge.className = isBlocked ? 'status-badge is-blocked' : 'status-badge is-active';
         const statusIcon = document.createElement('i');
         statusIcon.className = isBlocked ? 'fa-solid fa-ban' : 'fa-solid fa-circle-check';
         statusIcon.setAttribute('aria-hidden', 'true');
         const statusText = document.createElement('span');
-        statusText.textContent = isBlocked ? 'Suspended' : 'Active';
+        statusText.textContent = isBlocked
+            ? tr('status_suspended', {}, 'Suspended')
+            : tr('status_active', {}, 'Active');
         statusBadge.append(statusIcon, statusText);
         statusTd.appendChild(statusBadge);
 
-        const joinedTd = createCell('Joined');
+        const joinedTd = createCell(tr('col_joined', {}, 'Joined'));
         joinedTd.textContent = user.created_at || '';
 
-        const actionsTd = createCell('Actions', 'user-actions-cell');
+        const actionsTd = createCell(tr('col_actions', {}, 'Actions'), 'user-actions-cell');
         const actionsGroup = document.createElement('div');
         actionsGroup.className = 'user-actions-group';
 
@@ -164,14 +174,16 @@
         blockIcon.className = isBlocked ? 'fa-solid fa-unlock' : 'fa-solid fa-ban';
         blockIcon.setAttribute('aria-hidden', 'true');
         const blockLabel = document.createElement('span');
-        blockLabel.textContent = isBlocked ? 'Reactivate' : 'Suspend';
+        blockLabel.textContent = isBlocked
+            ? tr('action_reactivate', {}, 'Reactivate')
+            : tr('action_suspend', {}, 'Suspend');
         blockBtn.append(blockIcon, blockLabel);
         if (isSelf) {
             blockBtn.disabled = true;
-            blockBtn.title = 'You cannot modify your own account.';
+            blockBtn.title = tr('self_modify_title', {}, 'You cannot modify your own account.');
         } else {
             blockBtn.addEventListener('click', () => {
-                toggleUserBlock(user, tr);
+                toggleUserBlock(user, trEl);
             });
         }
 
@@ -182,11 +194,11 @@
         deleteIcon.className = 'fa-regular fa-trash-can';
         deleteIcon.setAttribute('aria-hidden', 'true');
         const deleteLabel = document.createElement('span');
-        deleteLabel.textContent = 'Delete';
+        deleteLabel.textContent = tr('action_delete', {}, 'Delete');
         deleteBtn.append(deleteIcon, deleteLabel);
         if (isSelf) {
             deleteBtn.disabled = true;
-            deleteBtn.title = 'You cannot modify your own account.';
+            deleteBtn.title = tr('self_modify_title', {}, 'You cannot modify your own account.');
         } else {
             deleteBtn.addEventListener('click', () => {
                 openDeleteDialog(user, deleteBtn);
@@ -196,8 +208,8 @@
         actionsGroup.append(blockBtn, deleteBtn);
         actionsTd.appendChild(actionsGroup);
 
-        tr.append(userTd, emailTd, roleTd, campaignsTd, statusTd, joinedTd, actionsTd);
-        return tr;
+        trEl.append(userTd, emailTd, roleTd, campaignsTd, statusTd, joinedTd, actionsTd);
+        return trEl;
     }
 
     function renderUsers() {
@@ -247,7 +259,7 @@
             if (!response.ok || !data || data.ok !== true || !Array.isArray(data.users)) {
                 const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
-                    : 'Could not load user accounts.';
+                    : tr('load_error', {}, 'Could not load user accounts.');
                 showError(errMsg);
                 return;
             }
@@ -259,7 +271,7 @@
             users = data.users;
             renderUsers();
         } catch (networkError) {
-            showError('Network error while loading user accounts.');
+            showError(tr('load_network_error', {}, 'Network error while loading user accounts.'));
         } finally {
             isLoading = false;
             loadingEl.hidden = true;
@@ -295,7 +307,7 @@
             if (!response.ok || !data || data.ok !== true || !data.user) {
                 const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
-                    : 'Could not update account status.';
+                    : tr('update_error', {}, 'Could not update account status.');
                 showError(errMsg);
                 setRowButtonsDisabled(rowEl, false);
                 return;
@@ -303,9 +315,9 @@
 
             users = users.map((item) => (Number(item.id) === Number(data.user.id) ? data.user : item));
             renderUsers();
-            showFlash(data.message || 'Account status updated.');
+            showFlash(data.message || tr('status_updated', {}, 'Account status updated.'));
         } catch (networkError) {
-            showError('Network error while updating account status.');
+            showError(tr('update_network_error', {}, 'Network error while updating account status.'));
             setRowButtonsDisabled(rowEl, false);
         }
     }
@@ -317,7 +329,11 @@
 
         pendingDeleteUser = user;
         lastDeleteTrigger = triggerBtn;
-        deleteDesc.textContent = `Are you sure you want to permanently delete "${user.username}" (${user.email})?`;
+        deleteDesc.textContent = tr(
+            'delete_confirm_desc',
+            { username: user.username || '', email: user.email || '' },
+            `Are you sure you want to permanently delete "${user.username}" (${user.email})?`,
+        );
 
         if (!deleteDialog.open) {
             deleteDialog.showModal();
@@ -358,7 +374,11 @@
                 users = users.filter((item) => Number(item.id) !== Number(targetUser.id));
                 renderUsers();
                 closeDeleteDialog();
-                showFlash(`Account "${targetUser.username}" has been deleted.`);
+                showFlash(tr(
+                    'deleted_flash',
+                    { username: targetUser.username || '' },
+                    `Account "${targetUser.username}" has been deleted.`,
+                ));
                 return;
             }
 
@@ -371,12 +391,12 @@
 
             const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                 ? data.error
-                : 'Could not delete user account.';
+                : tr('delete_error', {}, 'Could not delete user account.');
             closeDeleteDialog();
             showError(errMsg);
         } catch (networkError) {
             closeDeleteDialog();
-            showError('Network error while deleting user account.');
+            showError(tr('delete_network_error', {}, 'Network error while deleting user account.'));
         } finally {
             isDeleting = false;
             if (deleteConfirmBtn) {

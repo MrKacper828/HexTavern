@@ -1,11 +1,21 @@
+<?php
+$activeLang = ($currentLang ?? 'en') === 'pl' ? 'pl' : 'en';
+$nextLang = $activeLang === 'pl' ? 'en' : 'pl';
+$translate = static fn (string $key, array $params = []): string => isset($t) && is_callable($t)
+    ? (string) $t($key, $params)
+    : $key;
+$escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+$commonJsI18n = isset($jsI18n) && is_callable($jsI18n) ? (string) $jsI18n('js.common') : '{}';
+$safeCurrentUri = $escape($currentUri ?? '/');
+?>
 <!doctype html>
-<html lang="pl">
+<html lang="<?= $escape($activeLang) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+    <meta name="csrf-token" content="<?= $escape($csrfToken ?? '') ?>">
     <title>
-        <?= htmlspecialchars($pageTitle ?? 'Aplikacja', ENT_QUOTES, 'UTF-8') ?>
+        <?= $escape($pageTitle ?? $translate('common.default_title')) ?>
     </title>
 
     <script>
@@ -40,21 +50,21 @@
         <link rel="stylesheet" href="<?= htmlspecialchars($versionedAsset((string) $stylesheet), ENT_QUOTES, 'UTF-8') ?>">
     <?php endforeach; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <script src="<?= htmlspecialchars($versionedAsset('/js/theme.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <script src="<?= htmlspecialchars($versionedAsset('/js/layout.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
+    <script src="<?= htmlspecialchars($versionedAsset('/js/theme.js'), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php foreach ($scripts ?? [] as $script): ?>
         <script src="<?= htmlspecialchars($versionedAsset((string) $script), ENT_QUOTES, 'UTF-8') ?>" defer></script>
     <?php endforeach; ?>
 </head>
-<body>
+<body data-i18n="<?= $escape($commonJsI18n) ?>">
     <header class="tavern-topbar">
-        <a href="/" class="brand-group" aria-label="HexTavern - strona główna">
+        <a href="/" class="brand-group" aria-label="<?= $escape($translate('nav.brand_home_aria')) ?>">
             <div class="brand-emblem" aria-hidden="true">
                 <i class="fa-solid fa-dice"></i>
             </div>
             <div class="brand-info">
                 <span class="brand-title">HexTavern</span>
-                <span class="brand-tagline">ONLINE TAVERN TABLETOP</span>
+                <span class="brand-tagline"><?= $escape($translate('common.brand_tagline')) ?></span>
             </div>
         </a>
 
@@ -70,47 +80,47 @@
                             aria-haspopup="menu"
                             aria-expanded="false"
                             aria-controls="user-dropdown"
-                            title="Menu użytkownika"
-                            aria-label="Otwórz menu użytkownika">
+                            title="<?= $escape($translate('nav.user_menu_title')) ?>"
+                            aria-label="<?= $escape($translate('nav.user_menu_aria')) ?>">
                         <span class="user-avatar-wrap">
                             <i class="fa-solid fa-user user-avatar-icon" aria-hidden="true"></i>
                             <span class="user-status-dot" aria-hidden="true"></span>
                         </span>
-                        <span class="user-name"><?= htmlspecialchars((string) ($userName ?? 'Adventurer'), ENT_QUOTES, 'UTF-8') ?><?= $isGuest ? ' (Guest)' : '' ?></span>
+                        <span class="user-name"><?= $escape($userName ?? $translate('common.adventurer')) ?><?= $isGuest ? $escape($translate('common.guest_suffix')) : '' ?></span>
                         <i class="fa-solid fa-chevron-down user-chevron" aria-hidden="true"></i>
                     </button>
 
                     <div id="user-dropdown" class="user-dropdown" role="menu" hidden>
                         <?php if ($isGuest): ?>
-                            <a href="/campaigns/<?= htmlspecialchars((string) ($guestCampaignId ?? 1), ENT_QUOTES, 'UTF-8') ?>" class="user-dropdown-item" role="menuitem">
+                            <a href="/campaigns/<?= $escape($guestCampaignId ?? 1) ?>" class="user-dropdown-item" role="menuitem">
                                 <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
-                                <span>Return to Table</span>
+                                <span><?= $escape($translate('nav.return_to_table')) ?></span>
                             </a>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
                                 <button type="submit" class="user-dropdown-item user-dropdown-logout" role="menuitem">
                                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-                                    <span>Leave Session</span>
+                                    <span><?= $escape($translate('nav.leave_session')) ?></span>
                                 </button>
                             </form>
                         <?php else: ?>
                             <a href="/campaigns" class="user-dropdown-item" role="menuitem">
                                 <i class="fa-solid fa-book-open" aria-hidden="true"></i>
-                                <span>My Campaigns</span>
+                                <span><?= $escape($translate('nav.my_campaigns')) ?></span>
                             </a>
                             <?php if ($isAdmin ?? false): ?>
                                 <a href="/admin/users" class="user-dropdown-item" role="menuitem">
                                     <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
-                                    <span>Manage Users</span>
+                                    <span><?= $escape($translate('nav.manage_users')) ?></span>
                                 </a>
                             <?php endif; ?>
                             <div class="user-dropdown-divider" role="separator"></div>
                             <form method="post" action="/logout" class="user-dropdown-form">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
                                 <button type="submit" class="user-dropdown-item user-dropdown-logout" role="menuitem">
                                     <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-                                    <span>Log Out</span>
+                                    <span><?= $escape($translate('nav.log_out')) ?></span>
                                 </button>
                             </form>
                         <?php endif; ?>
@@ -119,27 +129,32 @@
             <?php else: ?>
                 <a href="/login"
                    class="user-badge logged-out"
-                   title="Zaloguj się"
-                   aria-label="Zaloguj się">
+                   title="<?= $escape($translate('nav.sign_in')) ?>"
+                   aria-label="<?= $escape($translate('nav.sign_in')) ?>">
                     <span class="user-avatar-wrap">
                         <i class="fa-solid fa-user user-avatar-icon" aria-hidden="true"></i>
                         <span class="user-status-dot" aria-hidden="true"></span>
                     </span>
-                    <span class="user-name"><?= htmlspecialchars((string) ($userName ?? 'User not logged in'), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="user-name"><?= $escape($userName ?? $translate('common.not_logged_in')) ?></span>
                 </a>
             <?php endif; ?>
 
-            <button type="button" id="sound-toggle" class="util-btn" title="Mute tavern sound" aria-label="Mute tavern sound" aria-pressed="true">
+            <button type="button" id="sound-toggle" class="util-btn" title="<?= $escape($translate('nav.sound_mute')) ?>" aria-label="<?= $escape($translate('nav.sound_mute')) ?>" aria-pressed="true">
                 <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
             </button>
-            <button type="button" id="theme-toggle" class="util-btn" title="Zmień motyw" aria-label="Toggle theme">
+            <button type="button" id="theme-toggle" class="util-btn" title="<?= $escape($translate('nav.theme_toggle_title')) ?>" aria-label="<?= $escape($translate('nav.theme_toggle_aria')) ?>">
                 <i class="fa-regular fa-moon"></i>
             </button>
-            <button type="button" id="lang-switch" class="lang-pill" aria-label="Wybierz język (PL / EN)">
-                <span class="lang-option active">PL</span>
-                <span class="lang-divider" aria-hidden="true">/</span>
-                <span class="lang-option">EN</span>
-            </button>
+            <form method="post" action="/locale" class="lang-switch-form">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
+                <input type="hidden" name="lang" value="<?= $escape($nextLang) ?>">
+                <input type="hidden" name="redirect" value="<?= $safeCurrentUri ?>">
+                <button type="submit" id="lang-switch" class="lang-pill" title="<?= $escape($translate('nav.lang_switch_title')) ?>" aria-label="<?= $escape($translate('nav.lang_switch_aria')) ?>">
+                    <span class="lang-option<?= $activeLang === 'pl' ? ' active' : '' ?>">PL</span>
+                    <span class="lang-divider" aria-hidden="true">/</span>
+                    <span class="lang-option<?= $activeLang === 'en' ? ' active' : '' ?>">EN</span>
+                </button>
+            </form>
         </div>
     </header>
 
@@ -147,12 +162,12 @@
 
     <footer class="app-footer">
         <div class="footer-col-left">
-            <span>HexTavern · Tabletop Simulator</span>
+            <span><?= $escape($translate('footer.tagline')) ?></span>
         </div>
         <div class="footer-col-center">
-            <a href="#">Tavern Rules</a>
-            <a href="#">Tavern Policy</a>
-            <a href="#">Patrons</a>
+            <a href="#"><?= $escape($translate('footer.rules')) ?></a>
+            <a href="#"><?= $escape($translate('footer.policy')) ?></a>
+            <a href="#"><?= $escape($translate('footer.patrons')) ?></a>
         </div>
         <div class="footer-col-right">
             <span>© 2026 HexTavern</span>

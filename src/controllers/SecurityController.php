@@ -46,7 +46,7 @@ final class SecurityController extends AppController
         $this->redirectIfAuthenticated();
 
         $this->render('login', [
-            'pageTitle' => 'Logowanie do konta',
+            'pageTitle' => $this->t('auth.login_page_title'),
             'flashMessage' => $this->pullFlash('auth_success'),
             'warningMessage' => $this->pullFlash('auth_warning'),
         ]);
@@ -74,13 +74,9 @@ final class SecurityController extends AppController
 
             $waitMinutes = max(1, (int) ceil($retryAfter / 60));
             $this->render('login', [
-                'pageTitle' => 'Logowanie do konta',
+                'pageTitle' => $this->t('auth.login_page_title'),
                 'errors' => [
-                    sprintf(
-                        'Too many failed login attempts. Please try again in %d minute%s.',
-                        $waitMinutes,
-                        $waitMinutes === 1 ? '' : 's',
-                    ),
+                    $this->tc('auth.rate_limit_exceeded', $waitMinutes),
                 ],
                 'old' => [
                     'email' => $email,
@@ -113,8 +109,8 @@ final class SecurityController extends AppController
 
             http_response_code(401);
             $this->render('login', [
-                'pageTitle' => 'Logowanie do konta',
-                'errors' => ['Invalid email or password.'],
+                'pageTitle' => $this->t('auth.login_page_title'),
+                'errors' => [$this->t('auth.invalid_credentials')],
                 'old' => [
                     'email' => $email,
                     'remember' => $remember,
@@ -134,8 +130,8 @@ final class SecurityController extends AppController
 
             http_response_code(403);
             $this->render('login', [
-                'pageTitle' => 'Logowanie do konta',
-                'errors' => ['This account has been suspended by an administrator.'],
+                'pageTitle' => $this->t('auth.login_page_title'),
+                'errors' => [$this->t('errors.account_suspended')],
                 'old' => [
                     'email' => $email,
                     'remember' => $remember,
@@ -181,7 +177,7 @@ final class SecurityController extends AppController
         $this->redirectIfAuthenticated();
 
         $this->render('register', [
-            'pageTitle' => 'Rejestracja konta',
+            'pageTitle' => $this->t('auth.register_page_title'),
         ]);
     }
 
@@ -201,38 +197,38 @@ final class SecurityController extends AppController
 
         $usernameLength = mb_strlen($username);
         if ($usernameLength < 3 || $usernameLength > 50) {
-            $errors[] = 'Username must be between 3 and 50 characters.';
+            $errors[] = $this->t('auth.username_length');
         }
 
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address (max 255 characters).';
+            $errors[] = $this->t('auth.email_invalid');
         }
 
         $passwordLength = mb_strlen($password);
         if ($passwordLength < self::MIN_PASSWORD_LENGTH) {
-            $errors[] = 'Password must be at least 8 characters long.';
+            $errors[] = $this->t('auth.password_min');
         } elseif ($passwordLength > self::MAX_PASSWORD_LENGTH) {
-            $errors[] = 'Password cannot exceed 128 characters.';
+            $errors[] = $this->t('auth.password_max');
         }
 
         if ($password !== $passwordConfirm) {
-            $errors[] = 'Passwords do not match.';
+            $errors[] = $this->t('auth.passwords_mismatch');
         }
 
         if ($errors === []) {
             if ($this->getUserRepository()->findByUsername($username) !== null) {
-                $errors[] = 'This username is already taken.';
+                $errors[] = $this->t('auth.username_taken');
             }
 
             if ($this->getUserRepository()->findByEmail($email) !== null) {
-                $errors[] = 'An account with this email already exists.';
+                $errors[] = $this->t('auth.email_exists');
             }
         }
 
         if ($errors !== []) {
             http_response_code(422);
             $this->render('register', [
-                'pageTitle' => 'Rejestracja konta',
+                'pageTitle' => $this->t('auth.register_page_title'),
                 'errors' => $errors,
                 'old' => [
                     'username' => $username,
@@ -260,6 +256,7 @@ final class SecurityController extends AppController
             $username,
             $code,
             $this->verificationCodeService->ttlMinutes(),
+            $this->currentLocale(),
         );
 
         if (!$mailSent) {
@@ -267,8 +264,8 @@ final class SecurityController extends AppController
 
             http_response_code(503);
             $this->render('register', [
-                'pageTitle' => 'Rejestracja konta',
-                'errors' => ['We could not send the verification email right now. Please try again in a moment.'],
+                'pageTitle' => $this->t('auth.register_page_title'),
+                'errors' => [$this->t('auth.mail_send_failed')],
                 'old' => [
                     'username' => $username,
                     'email' => $email,
@@ -282,7 +279,7 @@ final class SecurityController extends AppController
 
         $this->setFlash(
             'verify_info',
-            'We sent a 6-digit verification code to your email address. Enter it below to activate your account.',
+            $this->t('auth.verify_code_sent'),
         );
         $this->redirect('/verify-email');
     }
@@ -295,7 +292,7 @@ final class SecurityController extends AppController
         $pendingEmail = (string) ($_SESSION['pending_verification_email'] ?? '');
 
         $this->render('verify-email', [
-            'pageTitle' => 'Verify Your Email',
+            'pageTitle' => $this->t('auth.verify_page_title'),
             'flashMessage' => $this->pullFlash('verify_info'),
             'warningMessage' => $this->pullFlash('verify_warning'),
             'old' => [
@@ -319,17 +316,17 @@ final class SecurityController extends AppController
         $errors = [];
 
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address (max 255 characters).';
+            $errors[] = $this->t('auth.email_invalid');
         }
 
         if (!$this->verificationCodeService->isValidFormat($code)) {
-            $errors[] = 'Please enter a valid 6-digit verification code.';
+            $errors[] = $this->t('auth.verify_code_invalid_format');
         }
 
         if ($errors !== []) {
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
+                'pageTitle' => $this->t('auth.verify_page_title'),
                 'errors' => $errors,
                 'old' => ['email' => $email],
             ]);
@@ -340,8 +337,8 @@ final class SecurityController extends AppController
         if ($pending === null) {
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
-                'errors' => ['No pending registration was found for this email. Please register again or sign in.'],
+                'pageTitle' => $this->t('auth.verify_page_title'),
+                'errors' => [$this->t('auth.verify_no_pending')],
                 'old' => ['email' => $email],
             ]);
             return;
@@ -353,8 +350,8 @@ final class SecurityController extends AppController
 
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
-                'errors' => ['This verification code has expired. Please register again to receive a new code.'],
+                'pageTitle' => $this->t('auth.verify_page_title'),
+                'errors' => [$this->t('auth.verify_code_expired')],
                 'old' => ['email' => $email],
             ]);
             return;
@@ -363,8 +360,8 @@ final class SecurityController extends AppController
         if (!$this->verificationCodeService->hasAttemptsRemaining($pending->attempts())) {
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
-                'errors' => ['Too many invalid attempts. Please request a new verification code.'],
+                'pageTitle' => $this->t('auth.verify_page_title'),
+                'errors' => [$this->t('auth.verify_too_many_attempts')],
                 'old' => ['email' => $email],
             ]);
             return;
@@ -374,16 +371,12 @@ final class SecurityController extends AppController
             $attempts = $this->pendingRegistrationRepository->incrementAttempts($pending->id());
             $remaining = max(0, $this->verificationCodeService->maxAttempts() - $attempts);
             $message = $remaining > 0
-                ? sprintf(
-                    'Invalid verification code. %d attempt%s remaining.',
-                    $remaining,
-                    $remaining === 1 ? '' : 's',
-                )
-                : 'Invalid verification code. Maximum attempts reached. Please request a new verification code.';
+                ? $this->tc('auth.verify_attempts_remaining', $remaining)
+                : $this->t('auth.verify_max_attempts_reached');
 
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
+                'pageTitle' => $this->t('auth.verify_page_title'),
                 'errors' => [$message],
                 'old' => ['email' => $email],
             ]);
@@ -399,8 +392,8 @@ final class SecurityController extends AppController
 
                 http_response_code(422);
                 $this->render('verify-email', [
-                    'pageTitle' => 'Verify Your Email',
-                    'errors' => ['An account with this username or email already exists. Please sign in or register with different details.'],
+                    'pageTitle' => $this->t('auth.verify_page_title'),
+                    'errors' => [$this->t('auth.verify_account_conflict')],
                     'old' => ['email' => $email],
                 ]);
                 return;
@@ -411,14 +404,15 @@ final class SecurityController extends AppController
 
         unset($_SESSION['pending_verification_email']);
 
-        $welcomeSent = $this->mailService->sendWelcomeEmail($pending->email(), $pending->username());
+        $welcomeSent = $this->mailService->sendWelcomeEmail(
+            $pending->email(),
+            $pending->username(),
+            $this->currentLocale(),
+        );
         if ($welcomeSent) {
-            $this->setFlash('auth_success', 'Email verified and account created. You can now sign in.');
+            $this->setFlash('auth_success', $this->t('auth.verify_success'));
         } else {
-            $this->setFlash(
-                'auth_warning',
-                'Email verified and account created. You can now sign in, though the welcome email could not be sent right now.',
-            );
+            $this->setFlash('auth_warning', $this->t('auth.verify_success_welcome_warning'));
         }
 
         $this->redirect('/login');
@@ -439,8 +433,8 @@ final class SecurityController extends AppController
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
-                'errors' => ['Please enter a valid email address (max 255 characters).'],
+                'pageTitle' => $this->t('auth.verify_page_title'),
+                'errors' => [$this->t('auth.email_invalid')],
                 'old' => ['email' => $email],
             ]);
             return;
@@ -450,8 +444,8 @@ final class SecurityController extends AppController
         if ($pending === null) {
             http_response_code(422);
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
-                'errors' => ['No pending registration was found for this email. Please register again.'],
+                'pageTitle' => $this->t('auth.verify_page_title'),
+                'errors' => [$this->t('auth.verify_no_pending_resend')],
                 'old' => ['email' => $email],
             ]);
             return;
@@ -465,13 +459,9 @@ final class SecurityController extends AppController
             }
 
             $this->render('verify-email', [
-                'pageTitle' => 'Verify Your Email',
+                'pageTitle' => $this->t('auth.verify_page_title'),
                 'errors' => [
-                    sprintf(
-                        'Please wait %d second%s before requesting another verification code.',
-                        $cooldownSeconds,
-                        $cooldownSeconds === 1 ? '' : 's',
-                    ),
+                    $this->tc('auth.resend_cooldown', $cooldownSeconds),
                 ],
                 'old' => ['email' => $email],
             ]);
@@ -487,20 +477,18 @@ final class SecurityController extends AppController
             $pending->username(),
             $newCode,
             $this->verificationCodeService->ttlMinutes(),
+            $this->currentLocale(),
         );
 
         $_SESSION['pending_verification_email'] = $pending->email();
 
         if (!$mailSent) {
-            $this->setFlash(
-                'verify_warning',
-                'We could not send a new verification email right now. Your previous code remains valid if it has not expired.',
-            );
+            $this->setFlash('verify_warning', $this->t('auth.resend_mail_warning'));
             $this->redirect('/verify-email');
         }
 
         $this->pendingRegistrationRepository->updateCode($pending->id(), $newCodeHash, $newExpiresAt);
-        $this->setFlash('verify_info', 'A new 6-digit verification code has been sent to your email.');
+        $this->setFlash('verify_info', $this->t('auth.resend_success'));
         $this->redirect('/verify-email');
     }
 
@@ -509,7 +497,7 @@ final class SecurityController extends AppController
         $this->redirectIfAuthenticated();
 
         $this->render('forgot-password', [
-            'pageTitle' => 'Odzyskiwanie hasła',
+            'pageTitle' => $this->t('auth.forgot_page_title'),
         ]);
     }
 
@@ -526,13 +514,13 @@ final class SecurityController extends AppController
         $errors = [];
 
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address (max 255 characters).';
+            $errors[] = $this->t('auth.email_invalid');
         }
 
         if ($errors !== []) {
             http_response_code(422);
             $this->render('forgot-password', [
-                'pageTitle' => 'Odzyskiwanie hasła',
+                'pageTitle' => $this->t('auth.forgot_page_title'),
                 'errors' => $errors,
                 'old' => ['email' => $email],
             ]);
@@ -558,6 +546,7 @@ final class SecurityController extends AppController
                     $user->username(),
                     $code,
                     $this->verificationCodeService->ttlMinutes(),
+                    $this->currentLocale(),
                 );
 
                 if ($mailSent) {
@@ -566,10 +555,7 @@ final class SecurityController extends AppController
             }
         }
 
-        $this->setFlash(
-            'reset_info',
-            'If an account with that email exists, a 6-digit reset code has been sent. Please check your inbox.',
-        );
+        $this->setFlash('reset_info', $this->t('auth.reset_code_sent'));
         $this->redirect('/reset-password');
     }
 
@@ -579,7 +565,7 @@ final class SecurityController extends AppController
         $this->ensureSession();
 
         $this->render('reset-password', [
-            'pageTitle' => 'Ustawienie nowego hasła',
+            'pageTitle' => $this->t('auth.reset_page_title'),
             'flashMessage' => $this->pullFlash('reset_info'),
             'old' => [
                 'email' => (string) ($_SESSION['password_reset_email'] ?? ''),
@@ -604,35 +590,35 @@ final class SecurityController extends AppController
         $errors = [];
 
         if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Please enter a valid email address (max 255 characters).';
+            $errors[] = $this->t('auth.email_invalid');
         }
 
         if (!$this->verificationCodeService->isValidFormat($code)) {
-            $errors[] = 'Please enter a valid 6-digit reset code.';
+            $errors[] = $this->t('auth.reset_code_invalid_format');
         }
 
         $passwordLength = mb_strlen($password);
         if ($passwordLength < self::MIN_PASSWORD_LENGTH) {
-            $errors[] = 'Password must be at least 8 characters long.';
+            $errors[] = $this->t('auth.password_min');
         } elseif ($passwordLength > self::MAX_PASSWORD_LENGTH) {
-            $errors[] = 'Password cannot exceed 128 characters.';
+            $errors[] = $this->t('auth.password_max');
         }
 
         if ($password !== $passwordConfirm) {
-            $errors[] = 'Passwords do not match.';
+            $errors[] = $this->t('auth.passwords_mismatch');
         }
 
         if ($errors !== []) {
             http_response_code(422);
             $this->render('reset-password', [
-                'pageTitle' => 'Ustawienie nowego hasła',
+                'pageTitle' => $this->t('auth.reset_page_title'),
                 'errors' => $errors,
                 'old' => ['email' => $email],
             ]);
             return;
         }
 
-        $uniformError = 'Invalid or expired reset code. Please request a new one.';
+        $uniformError = $this->t('auth.reset_invalid_or_expired');
 
         $user = $this->getUserRepository()->findByEmail($email);
         $token = $user !== null
@@ -648,7 +634,7 @@ final class SecurityController extends AppController
         ) {
             http_response_code(422);
             $this->render('reset-password', [
-                'pageTitle' => 'Ustawienie nowego hasła',
+                'pageTitle' => $this->t('auth.reset_page_title'),
                 'errors' => [$uniformError],
                 'old' => ['email' => $email],
             ]);
@@ -660,7 +646,7 @@ final class SecurityController extends AppController
 
             http_response_code(422);
             $this->render('reset-password', [
-                'pageTitle' => 'Ustawienie nowego hasła',
+                'pageTitle' => $this->t('auth.reset_page_title'),
                 'errors' => [$uniformError],
                 'old' => ['email' => $email],
             ]);
@@ -673,7 +659,7 @@ final class SecurityController extends AppController
         unset($_SESSION['password_reset_email']);
         $this->loginRateLimiter->clear($this->getClientIp(), $user->email());
 
-        $this->setFlash('auth_success', 'Your password has been updated. You can now sign in with your new password.');
+        $this->setFlash('auth_success', $this->t('auth.reset_success'));
         $this->redirect('/login');
     }
 }

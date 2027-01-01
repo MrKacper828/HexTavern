@@ -1,20 +1,25 @@
 <?php
 $stylesheets = ['/css/login.css'];
 
+$translate = static fn (string $key, array $params = []): string => isset($t) && is_callable($t)
+    ? (string) $t($key, $params)
+    : $key;
+$escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
+
 ob_start();
 ?>
-<nav class="portal-nav" aria-label="Nawigacja główna">
+<nav class="portal-nav" aria-label="<?= $escape($translate('nav.aria_main')) ?>">
     <a href="/" class="portal-link">
-        <span class="link-primary">The Tavern</span>
-        <span class="link-secondary">Main</span>
+        <span class="link-primary"><?= $escape($translate('nav.tavern_primary')) ?></span>
+        <span class="link-secondary"><?= $escape($translate('nav.tavern_secondary')) ?></span>
     </a>
     <a href="/campaigns/join" class="portal-link active">
-        <span class="link-primary">Join</span>
-        <span class="link-secondary">Room</span>
+        <span class="link-primary"><?= $escape($translate('nav.join_primary')) ?></span>
+        <span class="link-secondary"><?= $escape($translate('nav.join_secondary')) ?></span>
     </a>
     <a href="/login" class="portal-link">
-        <span class="link-primary">DM</span>
-        <span class="link-secondary">Login</span>
+        <span class="link-primary"><?= $escape($translate('nav.dm_login_primary')) ?></span>
+        <span class="link-secondary"><?= $escape($translate('nav.dm_login_secondary')) ?></span>
     </a>
 </nav>
 <?php
@@ -32,31 +37,31 @@ $navbarContent = ob_get_clean();
             <i class="fa-solid fa-dungeon"></i>
         </div>
 
-        <h1 class="tome-title">Join the Table</h1>
+        <h1 class="tome-title"><?= $escape($translate('join.heading')) ?></h1>
         <p class="tome-description">
-            Enter given room code and state your name to join the campaign.
+            <?= $escape($translate('join.description')) ?>
         </p>
 
         <?php if (!empty($errors)): ?>
             <div class="form-errors" role="alert">
                 <?php foreach ($errors as $error): ?>
-                    <p class="form-error-item"><?= htmlspecialchars((string) $error, ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="form-error-item"><?= $escape($error) ?></p>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
 
         <form id="join-form" class="tome-form" method="post" action="/campaigns/join">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
             <div class="field-block">
-                <label for="room-code" class="field-label">Room Code</label>
+                <label for="room-code" class="field-label"><?= $escape($translate('join.room_code_label')) ?></label>
                 <div class="field-input-wrap">
                     <i class="fa-solid fa-hashtag field-icon" aria-hidden="true"></i>
                     <input
                         type="text"
                         id="room-code"
                         name="room_code"
-                        placeholder="HEX-A7K9M2"
-                        value="<?= htmlspecialchars((string) ($old['room_code'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="<?= $escape($translate('join.room_code_placeholder')) ?>"
+                        value="<?= $escape($old['room_code'] ?? '') ?>"
                         maxlength="32"
                         required
                     >
@@ -64,15 +69,15 @@ $navbarContent = ob_get_clean();
             </div>
 
             <div class="field-block">
-                <label for="username" class="field-label">Username</label>
+                <label for="username" class="field-label"><?= $escape($translate('join.username_label')) ?></label>
                 <div class="field-input-wrap">
                     <i class="fa-solid fa-user field-icon" aria-hidden="true"></i>
                     <input
                         type="text"
                         id="username"
                         name="username"
-                        placeholder="HappyPlayer21"
-                        value="<?= htmlspecialchars((string) ($old['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="<?= $escape($translate('join.username_placeholder')) ?>"
+                        value="<?= $escape($old['username'] ?? '') ?>"
                         minlength="2"
                         maxlength="50"
                         required
@@ -82,11 +87,11 @@ $navbarContent = ob_get_clean();
 
             <button type="submit" class="tome-submit-btn">
                 <i class="fa-solid fa-key" aria-hidden="true"></i>
-                <span>Join The Session</span>
+                <span><?= $escape($translate('join.submit_btn')) ?></span>
             </button>
 
             <div class="form-footer">
-                <p>Dungeon Master? <a href="/login" class="register-link">Enter via the DM Ledger &rarr;</a></p>
+                <p><?= $escape($translate('join.dm_prompt')) ?> <a href="/login" class="register-link"><?= $escape($translate('join.dm_ledger_link')) ?> &rarr;</a></p>
             </div>
         </form>
     </section>

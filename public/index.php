@@ -20,6 +20,7 @@ use App\Routing;
 use App\Service\AvatarUploader;
 use App\Service\LoginRateLimiter;
 use App\Service\MailService;
+use App\Service\Translator;
 use App\Service\VerificationCodeService;
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
@@ -53,12 +54,19 @@ set_exception_handler(static function (\Throwable $exception): void {
         || $requestedWith === 'xmlhttprequest';
 
     if ($isJsonRequest) {
+        $errorLocale = (isset($_SESSION['lang']) && is_string($_SESSION['lang']))
+            ? $_SESSION['lang']
+            : (isset($_COOKIE[Translator::COOKIE_NAME]) && is_string($_COOKIE[Translator::COOKIE_NAME])
+                ? $_COOKIE[Translator::COOKIE_NAME]
+                : null);
+        $errorTranslator = new Translator($errorLocale);
+
         http_response_code(500);
         header('Content-Type: application/json; charset=UTF-8');
         echo json_encode(
             [
                 'ok' => false,
-                'error' => $isDebug ? $exception->getMessage() : 'Internal server error.',
+                'error' => $isDebug ? $exception->getMessage() : $errorTranslator->trans('errors.server_error_json'),
             ],
             JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
         );
@@ -163,6 +171,7 @@ $routing->registerControllerFactory(
 );
 
 $routing->get('/', DefaultController::class, 'index');
+$routing->post('/locale', DefaultController::class, 'setLocale');
 
 $routing->get('/login', SecurityController::class, 'login');
 $routing->post('/login', SecurityController::class, 'loginPost');

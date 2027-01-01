@@ -1,7 +1,16 @@
 (function () {
+    const scopeEl = document.querySelector('.campaigns-chamber');
     const copyFeedback = document.getElementById('copy-feedback');
     const copyButtons = document.querySelectorAll('[data-copy-code]');
     const activeTimers = new WeakMap();
+
+    const translate = (key, params, fallback) => {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, params || {}, scopeEl, fallback);
+        }
+
+        return fallback;
+    };
 
     function copyText(text) {
         if (navigator.clipboard && window.isSecureContext) {
@@ -29,17 +38,17 @@
         }
 
         button.classList.add('is-copied');
-        button.setAttribute('aria-label', 'Copied room code ' + code);
+        button.setAttribute('aria-label', translate('copied_code_aria', { code }, `Copied room code ${code}`));
         if (icon) {
             icon.className = 'fa-solid fa-check';
         }
         if (copyFeedback) {
-            copyFeedback.textContent = 'Room code ' + code + ' copied to clipboard.';
+            copyFeedback.textContent = translate('copied_code_feedback', { code }, `Room code ${code} copied to clipboard.`);
         }
 
         const timerId = window.setTimeout(() => {
             button.classList.remove('is-copied');
-            button.setAttribute('aria-label', 'Copy room code ' + code);
+            button.setAttribute('aria-label', translate('copy_code_aria', { code }, `Copy room code ${code}`));
             if (icon) {
                 icon.className = 'fa-regular fa-copy';
             }
@@ -59,7 +68,7 @@
                 showCopiedState(button, code);
             }).catch(() => {
                 if (copyFeedback) {
-                    copyFeedback.textContent = 'Could not copy room code.';
+                    copyFeedback.textContent = translate('copy_code_error', {}, 'Could not copy room code.');
                 }
             });
         });

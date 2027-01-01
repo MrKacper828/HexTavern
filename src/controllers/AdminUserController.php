@@ -12,8 +12,6 @@ use PDOException;
 
 final class AdminUserController extends AppController
 {
-    private const ACTIVE_CAMPAIGNS_DELETE_MESSAGE = 'Cannot delete a user who owns active campaigns. Suspend the account instead.';
-
     public function __construct(
         ?UserRepository $userRepository = null,
         ?CharacterRepository $characterRepository = null,
@@ -26,7 +24,7 @@ final class AdminUserController extends AppController
         $this->requireAdmin();
 
         $this->render('admin-users', [
-            'pageTitle' => 'Manage Users',
+            'pageTitle' => $this->t('admin.page_title'),
             'currentUserId' => $this->getCurrentUserId(),
         ]);
     }
@@ -60,7 +58,7 @@ final class AdminUserController extends AppController
         if ($currentUserId !== null && $id === $currentUserId) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'You cannot suspend your own account.',
+                'error' => $this->t('admin.error_self_block'),
             ], 422);
             return;
         }
@@ -69,7 +67,7 @@ final class AdminUserController extends AppController
         if ($existing === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'User not found.',
+                'error' => $this->t('admin.error_user_not_found'),
             ], 404);
             return;
         }
@@ -83,7 +81,7 @@ final class AdminUserController extends AppController
             } catch (JsonException) {
                 $this->jsonResponse([
                     'ok' => false,
-                    'error' => 'Invalid JSON request payload.',
+                    'error' => $this->t('admin.error_invalid_json'),
                 ], 400);
                 return;
             }
@@ -91,7 +89,7 @@ final class AdminUserController extends AppController
             if (!is_array($payload)) {
                 $this->jsonResponse([
                     'ok' => false,
-                    'error' => 'Invalid JSON request payload.',
+                    'error' => $this->t('admin.error_invalid_json'),
                 ], 400);
                 return;
             }
@@ -100,7 +98,7 @@ final class AdminUserController extends AppController
                 if (!is_bool($payload['is_blocked'])) {
                     $this->jsonResponse([
                         'ok' => false,
-                        'error' => 'Field is_blocked must be a boolean.',
+                        'error' => $this->t('admin.error_is_blocked_bool'),
                     ], 422);
                     return;
                 }
@@ -113,7 +111,7 @@ final class AdminUserController extends AppController
         if ($updated === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'User not found.',
+                'error' => $this->t('admin.error_user_not_found'),
             ], 404);
             return;
         }
@@ -131,8 +129,8 @@ final class AdminUserController extends AppController
         $this->jsonResponse([
             'ok' => true,
             'message' => $updated->isBlocked()
-                ? sprintf('Account "%s" has been suspended.', $updated->username())
-                : sprintf('Account "%s" has been reactivated.', $updated->username()),
+                ? $this->t('admin.message_suspended', ['username' => $updated->username()])
+                : $this->t('admin.message_reactivated', ['username' => $updated->username()]),
             'user' => $this->serializeUser($updated, $campaignCount),
         ]);
     }
@@ -149,7 +147,7 @@ final class AdminUserController extends AppController
         if ($currentUserId !== null && $id === $currentUserId) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'You cannot delete your own account.',
+                'error' => $this->t('admin.error_self_delete'),
             ], 422);
             return;
         }
@@ -158,7 +156,7 @@ final class AdminUserController extends AppController
         if ($existing === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'User not found.',
+                'error' => $this->t('admin.error_user_not_found'),
             ], 404);
             return;
         }
@@ -166,7 +164,7 @@ final class AdminUserController extends AppController
         if ($this->getUserRepository()->countCampaignsByUserId($id) > 0) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => self::ACTIVE_CAMPAIGNS_DELETE_MESSAGE,
+                'error' => $this->t('admin.error_active_campaigns_delete'),
             ], 409);
             return;
         }
@@ -177,7 +175,7 @@ final class AdminUserController extends AppController
             if ((string) $exception->getCode() === '23503') {
                 $this->jsonResponse([
                     'ok' => false,
-                    'error' => self::ACTIVE_CAMPAIGNS_DELETE_MESSAGE,
+                    'error' => $this->t('admin.error_active_campaigns_delete'),
                 ], 409);
                 return;
             }
@@ -188,7 +186,7 @@ final class AdminUserController extends AppController
         if (!$deleted) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'User not found.',
+                'error' => $this->t('admin.error_user_not_found'),
             ], 404);
             return;
         }
@@ -223,7 +221,7 @@ final class AdminUserController extends AppController
             'role' => $user->role(),
             'is_blocked' => $user->isBlocked(),
             'campaign_count' => $campaignCount,
-            'created_at' => $user->createdAt()->format('d M Y'),
+            'created_at' => $this->getTranslator()->formatShortDate($user->createdAt()),
         ];
     }
 

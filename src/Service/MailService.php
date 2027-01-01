@@ -18,6 +18,7 @@ final class MailService
     private string $fromName;
     private string $appUrl;
     private int $timeoutSeconds;
+    private Translator $translator;
 
     public function __construct(
         ?string $host = null,
@@ -29,6 +30,7 @@ final class MailService
         ?string $fromName = null,
         ?string $appUrl = null,
         int $timeoutSeconds = 5,
+        ?Translator $translator = null,
     ) {
         $this->host = trim($host ?? $this->environment('MAIL_HOST', 'mailpit'));
         $this->port = $port ?? $this->parsePort($this->environment('MAIL_PORT', '1025'));
@@ -39,6 +41,7 @@ final class MailService
         $this->fromName = trim($fromName ?? $this->environment('MAIL_FROM_NAME', 'HexTavern'));
         $this->appUrl = rtrim(trim($appUrl ?? $this->environment('APP_URL', 'http://localhost:8080')), '/');
         $this->timeoutSeconds = max(1, $timeoutSeconds);
+        $this->translator = $translator ?? new Translator(Translator::DEFAULT_LOCALE);
     }
 
     public function sendRegistrationCode(
@@ -46,66 +49,98 @@ final class MailService
         string $username,
         string $code,
         int $ttlMinutes,
+        ?string $locale = null,
     ): bool {
+        $translator = $this->translatorFor($locale);
+        $safeGreeting = $this->escape($translator->trans('mail.greeting_prefix'));
         $safeUsername = $this->escape($username);
         $safeCode = $this->escape($code);
         $safeTtl = max(1, $ttlMinutes);
-        $verifyUrl = $this->escape($this->appUrl . '/verify-email');
+        $rawVerifyUrl = $this->appUrl . '/verify-email';
+        $verifyUrl = $this->escape($rawVerifyUrl);
 
-        $subject = 'HexTavern - Verify your Dungeon Master account';
+        $subject = $translator->trans('mail.registration_subject');
+        $heading = $translator->trans('mail.registration_heading');
+        $safeIntro = $this->escape($translator->trans('mail.registration_intro'));
+        $safeExpiresPrefix = $this->escape($translator->trans('mail.code_expires_prefix'));
+        $safeMinutesDuration = $this->escape($translator->choice('mail.minutes_duration', $safeTtl));
+        $safeLinkPrompt = $this->escape($translator->trans('mail.registration_link_prompt'));
+        $safeIgnore = $this->escape($translator->trans('mail.registration_ignore'));
+
         $htmlBody = $this->wrapHtml(
-            'Verify Your Account',
+            $translator->locale(),
+            $heading,
             sprintf(
-                '<p>Hello <strong>%s</strong>,</p>'
-                . '<p>Use the 6-digit verification code below to activate your HexTavern Dungeon Master account:</p>'
+                '<p>%s <strong>%s</strong>,</p>'
+                . '<p>%s</p>'
                 . '<p style="font-size:24px;font-weight:bold;letter-spacing:6px;margin:20px 0;">%s</p>'
-                . '<p>This code expires in <strong>%d minute%s</strong>.</p>'
-                . '<p>Enter it on the verification page: <a href="%s">%s</a></p>'
-                . '<p>If you did not request this account, you can safely ignore this email.</p>',
+                . '<p>%s <strong>%s</strong>.</p>'
+                . '<p>%s <a href="%s">%s</a></p>'
+                . '<p>%s</p>',
+                $safeGreeting,
                 $safeUsername,
+                $safeIntro,
                 $safeCode,
-                $safeTtl,
-                $safeTtl === 1 ? '' : 's',
+                $safeExpiresPrefix,
+                $safeMinutesDuration,
+                $safeLinkPrompt,
                 $verifyUrl,
                 $verifyUrl,
+                $safeIgnore,
             ),
         );
 
         $textBody = implode("\n\n", [
-            sprintf('Hello %s,', $username),
-            sprintf('Your HexTavern verification code is: %s', $code),
-            sprintf('This code expires in %d minute%s.', $safeTtl, $safeTtl === 1 ? '' : 's'),
-            sprintf('Verify your account at: %s/verify-email', $this->appUrl),
-            'If you did not request this account, you can safely ignore this email.',
+            $translator->trans('mail.greeting_prefix') . ' ' . $username . ',',
+            $translator->trans('mail.registration_text_code', ['code' => $code]),
+            $translator->choice('mail.code_expires_text', $safeTtl),
+            $translator->trans('mail.registration_text_link', ['url' => $rawVerifyUrl]),
+            $translator->trans('mail.registration_ignore'),
         ]);
 
         return $this->send($toEmail, $username, $subject, $htmlBody, $textBody);
     }
 
-    public function sendWelcomeEmail(string $toEmail, string $username): bool
-    {
+    public function sendWelcomeEmail(
+        string $toEmail,
+        string $username,
+        ?string $locale = null,
+    ): bool {
+        $translator = $this->translatorFor($locale);
+        $safeGreeting = $this->escape($translator->trans('mail.greeting_prefix'));
         $safeUsername = $this->escape($username);
-        $loginUrl = $this->escape($this->appUrl . '/login');
+        $rawLoginUrl = $this->appUrl . '/login';
+        $loginUrl = $this->escape($rawLoginUrl);
 
-        $subject = 'Welcome to HexTavern';
+        $subject = $translator->trans('mail.welcome_subject');
+        $heading = $translator->trans('mail.welcome_heading');
+        $safeIntro = $this->escape($translator->trans('mail.welcome_intro'));
+        $safeLinkPrompt = $this->escape($translator->trans('mail.welcome_link_prompt'));
+        $safeClosing = $this->escape($translator->trans('mail.welcome_closing'));
+
         $htmlBody = $this->wrapHtml(
-            'Welcome to the Tavern',
+            $translator->locale(),
+            $heading,
             sprintf(
-                '<p>Hello <strong>%s</strong>,</p>'
-                . '<p>Your Dungeon Master account is now active and ready for your next campaign.</p>'
-                . '<p>Sign in anytime at: <a href="%s">%s</a></p>'
-                . '<p>May your rolls be high and your adventures unforgettable.</p>',
+                '<p>%s <strong>%s</strong>,</p>'
+                . '<p>%s</p>'
+                . '<p>%s <a href="%s">%s</a></p>'
+                . '<p>%s</p>',
+                $safeGreeting,
                 $safeUsername,
+                $safeIntro,
+                $safeLinkPrompt,
                 $loginUrl,
                 $loginUrl,
+                $safeClosing,
             ),
         );
 
         $textBody = implode("\n\n", [
-            sprintf('Hello %s,', $username),
-            'Your HexTavern Dungeon Master account is now active and ready for your next campaign.',
-            sprintf('Sign in anytime at: %s/login', $this->appUrl),
-            'May your rolls be high and your adventures unforgettable.',
+            $translator->trans('mail.greeting_prefix') . ' ' . $username . ',',
+            $translator->trans('mail.welcome_text_intro'),
+            $translator->trans('mail.welcome_text_link', ['url' => $rawLoginUrl]),
+            $translator->trans('mail.welcome_closing'),
         ]);
 
         return $this->send($toEmail, $username, $subject, $htmlBody, $textBody);
@@ -116,40 +151,70 @@ final class MailService
         string $username,
         string $code,
         int $ttlMinutes,
+        ?string $locale = null,
     ): bool {
+        $translator = $this->translatorFor($locale);
+        $safeGreeting = $this->escape($translator->trans('mail.greeting_prefix'));
         $safeUsername = $this->escape($username);
         $safeCode = $this->escape($code);
         $safeTtl = max(1, $ttlMinutes);
-        $resetUrl = $this->escape($this->appUrl . '/reset-password');
+        $rawResetUrl = $this->appUrl . '/reset-password';
+        $resetUrl = $this->escape($rawResetUrl);
 
-        $subject = 'HexTavern - Password reset code';
+        $subject = $translator->trans('mail.reset_subject');
+        $heading = $translator->trans('mail.reset_heading');
+        $safeIntro = $this->escape($translator->trans('mail.reset_intro'));
+        $safeExpiresPrefix = $this->escape($translator->trans('mail.code_expires_prefix'));
+        $safeMinutesDuration = $this->escape($translator->choice('mail.minutes_duration', $safeTtl));
+        $safeLinkPrompt = $this->escape($translator->trans('mail.reset_link_prompt'));
+        $safeIgnore = $this->escape($translator->trans('mail.reset_ignore'));
+
         $htmlBody = $this->wrapHtml(
-            'Password Reset Code',
+            $translator->locale(),
+            $heading,
             sprintf(
-                '<p>Hello <strong>%s</strong>,</p>'
-                . '<p>We received a request to reset your HexTavern password. Use the 6-digit code below to set a new password:</p>'
+                '<p>%s <strong>%s</strong>,</p>'
+                . '<p>%s</p>'
                 . '<p style="font-size:24px;font-weight:bold;letter-spacing:6px;margin:20px 0;">%s</p>'
-                . '<p>This code expires in <strong>%d minute%s</strong>.</p>'
-                . '<p>Continue on the password reset page: <a href="%s">%s</a></p>'
-                . '<p>If you did not request a password reset, you can safely ignore this email.</p>',
+                . '<p>%s <strong>%s</strong>.</p>'
+                . '<p>%s <a href="%s">%s</a></p>'
+                . '<p>%s</p>',
+                $safeGreeting,
                 $safeUsername,
+                $safeIntro,
                 $safeCode,
-                $safeTtl,
-                $safeTtl === 1 ? '' : 's',
+                $safeExpiresPrefix,
+                $safeMinutesDuration,
+                $safeLinkPrompt,
                 $resetUrl,
                 $resetUrl,
+                $safeIgnore,
             ),
         );
 
         $textBody = implode("\n\n", [
-            sprintf('Hello %s,', $username),
-            sprintf('Your HexTavern password reset code is: %s', $code),
-            sprintf('This code expires in %d minute%s.', $safeTtl, $safeTtl === 1 ? '' : 's'),
-            sprintf('Reset your password at: %s/reset-password', $this->appUrl),
-            'If you did not request a password reset, you can safely ignore this email.',
+            $translator->trans('mail.greeting_prefix') . ' ' . $username . ',',
+            $translator->trans('mail.reset_text_code', ['code' => $code]),
+            $translator->choice('mail.code_expires_text', $safeTtl),
+            $translator->trans('mail.reset_text_link', ['url' => $rawResetUrl]),
+            $translator->trans('mail.reset_ignore'),
         ]);
 
         return $this->send($toEmail, $username, $subject, $htmlBody, $textBody);
+    }
+
+    private function translatorFor(?string $locale): Translator
+    {
+        if ($locale === null) {
+            return $this->translator;
+        }
+
+        $normalized = Translator::normalizeLocale($locale);
+        if ($normalized === $this->translator->locale()) {
+            return $this->translator;
+        }
+
+        return new Translator($normalized);
     }
 
     private function send(
@@ -212,12 +277,13 @@ final class MailService
         }
     }
 
-    private function wrapHtml(string $heading, string $contentHtml): string
+    private function wrapHtml(string $locale, string $heading, string $contentHtml): string
     {
+        $safeLocale = $this->escape(Translator::normalizeLocale($locale));
         $safeHeading = $this->escape($heading);
 
         return sprintf(
-            '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>%s</title></head>'
+            '<!DOCTYPE html><html lang="%s"><head><meta charset="UTF-8"><title>%s</title></head>'
             . '<body style="font-family:Georgia,serif;background:#2f1e10;color:#f5ebd6;margin:0;padding:24px;">'
             . '<div style="max-width:520px;margin:0 auto;background:#3e2616;border:1px solid #ff9e2c;border-radius:8px;padding:24px;">'
             . '<h1 style="margin:0 0 16px;font-size:22px;color:#ff9e2c;">%s</h1>'
@@ -225,6 +291,7 @@ final class MailService
             . '<hr style="border:none;border-top:1px solid rgba(255,158,44,0.3);margin:24px 0 12px;">'
             . '<p style="margin:0;font-size:12px;color:rgba(245,235,214,0.7);">HexTavern</p>'
             . '</div></body></html>',
+            $safeLocale,
             $safeHeading,
             $safeHeading,
             $contentHtml,

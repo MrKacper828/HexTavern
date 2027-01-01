@@ -1,14 +1,18 @@
 <?php
 $stylesheets = ['/css/login.css', '/css/home.css'];
+$translate = static fn (string $key, array $params = []): string => isset($t) && is_callable($t)
+    ? (string) $t($key, $params)
+    : $key;
+$escape = static fn (mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES, 'UTF-8');
 ?>
 
 <main class="home-chamber">
     <section class="hero">
         <h1 class="hero-title">
-            Welcome to the HexTavern
+            <?= $escape($translate('home.hero_title')) ?>
         </h1>
         <p class="hero-subtitle">
-            Pull up a stool, roll your fate upon the tabletop, and get ready with your companions for the adventures that await.
+            <?= $escape($translate('home.hero_subtitle')) ?>
         </p>
     </section>
 
@@ -23,19 +27,19 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
                 <i class="fa-solid fa-book-open"></i>
             </div>
 
-            <h2 class="tome-title">Dungeon Master Path</h2>
+            <h2 class="tome-title"><?= $escape($translate('home.dm_title')) ?></h2>
             <p class="tome-description">
-                Login to become the creator of stories.
+                <?= $escape($translate('home.dm_description')) ?>
             </p>
 
             <div class="tome-form">
                 <a href="/login" class="tome-submit-btn">
                     <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                    <span>Login to your account</span>
+                    <span><?= $escape($translate('home.dm_login_btn')) ?></span>
                 </a>
 
                 <div class="card-footer-slot">
-                    <p>New DM? <a href="/register" class="register-link">Register here</a></p>
+                    <p><?= $escape($translate('home.dm_new_prompt')) ?> <a href="/register" class="register-link"><?= $escape($translate('home.dm_register_link')) ?></a></p>
                 </div>
             </div>
         </article>
@@ -50,15 +54,15 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
                 <i class="fa-solid fa-dungeon"></i>
             </div>
 
-            <h2 class="tome-title">Player Path</h2>
+            <h2 class="tome-title"><?= $escape($translate('home.player_title')) ?></h2>
             <p class="tome-description">
-                Join the game as one of the adventurers.
+                <?= $escape($translate('home.player_description')) ?>
             </p>
 
             <div class="tome-form">
                 <a href="/campaigns/join" class="tome-submit-btn">
                     <i class="fa-solid fa-key" aria-hidden="true"></i>
-                    <span>Join the table</span>
+                    <span><?= $escape($translate('home.player_join_btn')) ?></span>
                 </a>
 
                 <div class="card-footer-slot" aria-hidden="true"></div>
@@ -72,9 +76,9 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
                 <i class="fa-solid fa-dice-d20"></i>
             </div>
             <div class="feature-content">
-                <h3 class="feature-title">Visible game table</h3>
+                <h3 class="feature-title"><?= $escape($translate('home.feature_table_title')) ?></h3>
                 <p class="feature-desc">
-                    All you need in one menu: dice, rolls, your companions.
+                    <?= $escape($translate('home.feature_table_desc')) ?>
                 </p>
             </div>
         </div>
@@ -84,9 +88,9 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
                 <i class="fa-solid fa-feather-pointed"></i>
             </div>
             <div class="feature-content">
-                <h3 class="feature-title">Player cards</h3>
+                <h3 class="feature-title"><?= $escape($translate('home.feature_cards_title')) ?></h3>
                 <p class="feature-desc">
-                    Simplified player cards with all the stats you need to see.
+                    <?= $escape($translate('home.feature_cards_desc')) ?>
                 </p>
             </div>
         </div>
@@ -96,9 +100,9 @@ $stylesheets = ['/css/login.css', '/css/home.css'];
                 <i class="fa-solid fa-display"></i>
             </div>
             <div class="feature-content">
-                <h3 class="feature-title">Zero Install</h3>
+                <h3 class="feature-title"><?= $escape($translate('home.feature_install_title')) ?></h3>
                 <p class="feature-desc">
-                    Directly in your browser across mobile, tablet, and desktop.
+                    <?= $escape($translate('home.feature_install_desc')) ?>
                 </p>
             </div>
         </div>

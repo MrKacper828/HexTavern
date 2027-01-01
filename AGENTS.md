@@ -7,7 +7,7 @@ Przewodnik dla agentów AI pracujących w repozytorium **HexTavern** (PHP 8.3 + 
 - **Plan przed kodem:** przy każdym nowym zadaniu najpierw przedstaw plan zmian (baza danych, kontrolery, widoki, CSS/JS) oraz podział na małe, atomowe, nienakładające się commity — nie edytuj plików przed akceptacją użytkownika.
 - **Git po stronie użytkownika:** agent nie wykonuje `git add`, `git commit`, `git branch` ani `git checkout`. Po zakończeniu prac podsumowuje zmienione pliki, wypisuje gotowe komendy `git add` + `git commit` oraz instrukcję testu lokalnego.
 - **Nazwy commitów:** wyłącznie prefiksy `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` — **bez** scopów w nawiasach (np. bez `feat(campaigns):`) i **bez** prefiksu `style:`.
-- **Ustalenia UI:** nie modyfikuj stopki w `public/views/layout.html.php`; środkową nawigację przekazuj przez `$navbarContent`; etykiety UI pisz spójnie po angielsku (pełne tłumaczenia PL/EN w osobnym etapie); w CSS wyłącznie jednostki względne (`rem`, `%`, `vh`, `vw` — zero `px`, także w `@media`); wspieraj motyw ciemny i `[data-theme="light"]`; zero stylów inline i inline `<script>` (poza skryptem anty-FOUC motywu w `<head>` w `layout.html.php`).
+- **Ustalenia UI:** stopka w `public/views/layout.html.php` zachowuje układ (etykiety tłumaczone przez `footer.*`); środkową nawigację przekazuj przez `$navbarContent`; wszystkie etykiety UI, API, maili i JS tłumacz przez `Translator` (`translations/en.php` + `translations/pl.php`, zero HTML w słownikach, `data-i18n` + `window.HexTavernI18n` w JS); w CSS wyłącznie jednostki względne (`rem`, `%`, `vh`, `vw` — zero `px`, także w `@media`); wspieraj motyw ciemny i `[data-theme="light"]`; zero stylów inline i inline `<script>` (poza skryptem anty-FOUC motywu w `<head>` w `layout.html.php`).
 
 ## Bezpieczeństwo i zasady dla agentów AI
 
@@ -47,7 +47,7 @@ Przepływ: `przeglądarka -> Nginx -> public/index.php -> Routing -> Controller 
 - **Front Controller (`public/index.php`):** autoloader Composera, globalny `set_exception_handler` (loguje wyjątek + stack trace przez `error_log()`, zwraca JSON `500` dla AJAX lub `DefaultController::serverError()`, szczegóły tylko przy `APP_DEBUG=true`), leniwe fabryki DI (`registerControllerFactory()`) ze współdzielonym `PDO` z `Database::getInstance()`, rejestracja tras (`get`, `post`, `patch`, `delete`) oraz fallback `404` (`DefaultController::notFound()`).
 - **Router (`src/Routing.php`):** dopasowuje metodę HTTP (`GET`/`POST`/`PATCH`/`DELETE`) i ścieżkę; parametry `{id}` rzutuje na `int` (`(?P<id>\d+)`). Zero logiki biznesowej w routerze.
 - **Controller (`src/controllers/*`, `App\Controller`):** dziedziczy po `AppController`; zależności wstrzykiwane przez konstruktor (`UserRepository`, `LoginRateLimiter`, `PendingRegistrationRepository`, `PasswordResetTokenRepository`, `VerificationCodeService`, `MailService`, `CampaignRepository`, `CharacterRepository`, `DiceRollRepository`, `DmNoteRepository`, `AvatarUploader`). Formularze rozdzielone na `GET` i `POST` (PRG z `303 See Other`).
-- **Sesje i role (`AppController`):** `ensureSession()` (`session.use_strict_mode=1`, `lifetime=0`, `httponly=true`, `samesite='Lax'`, dynamiczne `secure` z `isHttpsRequest()`; `applySessionCookieLifetime()` wydłuża cookie na 7 dni przy `Remember this device`, `session.gc_maxlifetime=604800`). Role w `$_SESSION['user']`: `dm`, `admin` (pełny podgląd kampanii + `/admin/users`), `guest` (kod pokoju, `campaign_id`, `character_id`). `render()` przekazuje globalnie `$isLoggedIn`, `$userRole`, `$userName`, `$guestCampaignId`, `$csrfToken`, `$isAdmin`, `$assetUrl` (`?v=<filemtime>`).
+- **Sesje i role (`AppController`):** `ensureSession()` (`session.use_strict_mode=1`, `lifetime=0`, `httponly=true`, `samesite='Lax'`, dynamiczne `secure` z `isHttpsRequest()`; `applySessionCookieLifetime()` wydłuża cookie na 7 dni przy `Remember this device`, `session.gc_maxlifetime=604800`). Role w `$_SESSION['user']`: `dm`, `admin` (pełny podgląd kampanii + `/admin/users`), `guest` (kod pokoju, `campaign_id`, `character_id`). `render()` przekazuje globalnie `$isLoggedIn`, `$userRole`, `$userName`, `$guestCampaignId`, `$csrfToken`, `$isAdmin`, `$assetUrl` (`?v=<filemtime>`), `$currentLang` (`en`/`pl`), `$currentUri`, `$t`, `$tc`, `$jsI18n`.
 - **Helpery bezpieczeństwa w `AppController`:**
   - `csrfToken()` / `isCsrfTokenValid()` / `verifyCsrfOrFail(bool $asJson)` — `hash_equals()` z `$_POST['csrf_token']` lub `HTTP_X_CSRF_TOKEN` (`<meta name="csrf-token">`, ukryte pola formularzy, `X-CSRF-Token` w JS), błąd → `403`.
   - `getCurrentUserId()`, `isDmOrAdmin()`, `isAdmin()`, `canManageCampaign()`, `getClientIp()`, `formatPlayerSubtitle()`, `assetUrl()`.
@@ -62,7 +62,7 @@ Przepływ: `przeglądarka -> Nginx -> public/index.php -> Routing -> Controller 
 
 - **Stack:** PHP 8.3, Composer PSR-4 (`App\` -> `src/`, `App\Controller\` -> `src/controllers/`), `phpmailer/phpmailer` (`^7.5`), Nginx, PHP-FPM, PostgreSQL 16 (PDO), Mailpit, pgAdmin, Docker Compose, HTML/CSS/Vanilla JS (Font Awesome CDN).
 - **Trasy i funkcje:**
-  - `GET /` (`DefaultController::index`), błędy `403` (`forbidden.html.php`), `404` (`not-found.html.php`), `500` (`server-error.html.php`).
+  - `GET /` (`DefaultController::index`), `POST /locale` (`Translator`: domyślny `en`, `pl`, sesja + cookie `hextavern_lang`, bez open-redirect), błędy `403`, `404`, `500`.
   - `GET`/`POST /login` (`LoginRateLimiter` → `429` + `Retry-After`, audytowy `error_log` bez hasła, `401`, zablokowane konto → `403` po `password_verify()`, `Remember this device`), `POST /logout`.
   - `GET`/`POST /register` (konto tymczasowe w `pending_registrations`, 6-cyfrowy kod mailem, `503` przy awarii SMTP), `GET`/`POST /verify-email` (TTL 15 min, limit 5 prób, transakcja `activateAccount`, welcome mail z łagodnym `auth_warning` przy awarii Mailpit), `POST /verify-email/resend` (cooldown 60 s, `429` + `Retry-After`).
   - `GET`/`POST /forgot-password` (neutralny komunikat anty-enumeracja, cooldown 60 s) i `GET`/`POST /reset-password` (6-cyfrowy kod z `password_reset_tokens`, hasło 8–128, transakcyjna zmiana hasła + `LoginRateLimiter::clear()`).
@@ -91,7 +91,8 @@ src/
   controllers/                      # App, Default, Security, Campaign, GameTable, Character, AdminUser
   Model/                            # User, Campaign, Character(+Weapon/Feature/Spell), DiceRoll, DmNote, PendingRegistration, PasswordResetToken
   Repository/                       # Repository, User, Campaign, Character, DiceRoll, DmNote, PendingRegistration, PasswordResetToken
-  Service/                          # AvatarUploader, LoginRateLimiter, MailService, VerificationCodeService
+  Service/                          # AvatarUploader, LoginRateLimiter, MailService, Translator, VerificationCodeService
+translations/                       # en.php, pl.php (bez HTML, parity kluczy)
 .env.example                        # APP_PORT, APP_DEBUG, APP_URL, POSTGRES_*, MAILPIT_PORT, MAIL_*, PGADMIN_*
 composer.json, docker-compose.yaml
 ```
