@@ -1,4 +1,13 @@
 (function () {
+    const scopeEl = document.querySelector('.login-chamber');
+    const translate = (key, fallback) => {
+        if (window.HexTavernI18n && typeof window.HexTavernI18n.t === 'function') {
+            return window.HexTavernI18n.t(key, {}, scopeEl, fallback);
+        }
+
+        return fallback;
+    };
+
     const setupPasswordToggle = (btnId, inputId) => {
         const btn = document.getElementById(btnId);
         const input = document.getElementById(inputId);
@@ -40,15 +49,17 @@
         indicator.classList.add('active');
 
         if (passwordInput.value === confirmInput.value) {
+            const matchedLabel = translate('passwords_match', 'Passwords match');
             indicator.classList.remove('mismatch');
             indicator.classList.add('matched');
-            matchText.textContent = 'Passwords match';
+            matchText.textContent = matchedLabel;
             confirmInput.setCustomValidity('');
         } else {
+            const mismatchLabel = translate('passwords_mismatch', 'Passwords do not match');
             indicator.classList.remove('matched');
             indicator.classList.add('mismatch');
-            matchText.textContent = 'Passwords do not match';
-            confirmInput.setCustomValidity('Passwords do not match');
+            matchText.textContent = mismatchLabel;
+            confirmInput.setCustomValidity(mismatchLabel);
         }
     };
 
