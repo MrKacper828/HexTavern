@@ -59,7 +59,7 @@ final class GameTableController extends AppController
 
                 return [
                     'id' => $numericId,
-                    'name' => $player->name() !== '' ? $player->name() : 'Unnamed Adventurer',
+                    'name' => $player->name() !== '' ? $player->name() : $this->t('table.unnamed_adventurer'),
                     'subtitle' => $this->formatPlayerSubtitle($player),
                     'avatar_path' => $avatarPath !== '' ? $avatarPath : null,
                     'defense' => $player->defense(),
@@ -121,7 +121,7 @@ final class GameTableController extends AppController
         if ($payload === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Invalid JSON request payload.',
+                'error' => $this->t('table.error_invalid_json'),
             ], 400);
             return;
         }
@@ -214,7 +214,7 @@ final class GameTableController extends AppController
         if ($payload === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Invalid JSON request payload.',
+                'error' => $this->t('table.error_invalid_json'),
             ], 400);
             return;
         }
@@ -223,7 +223,7 @@ final class GameTableController extends AppController
         if (!DmNote::isValidTabKey($tab)) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Invalid note tab.',
+                'error' => $this->t('table.error_invalid_note_tab'),
             ], 422);
             return;
         }
@@ -231,7 +231,7 @@ final class GameTableController extends AppController
         if (!array_key_exists('content', $payload) || !is_string($payload['content'])) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Note content must be a string.',
+                'error' => $this->t('table.error_note_content_type'),
             ], 422);
             return;
         }
@@ -240,7 +240,7 @@ final class GameTableController extends AppController
         if (mb_strlen($content) > DmNote::MAX_CONTENT_LENGTH) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => sprintf('Note content cannot exceed %d characters.', DmNote::MAX_CONTENT_LENGTH),
+                'error' => $this->t('table.error_note_content_max', ['max' => DmNote::MAX_CONTENT_LENGTH]),
             ], 422);
             return;
         }
@@ -264,7 +264,7 @@ final class GameTableController extends AppController
         if ($dmOnly && $isGuest) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Forbidden.',
+                'error' => $this->t('errors.dm_only_json'),
             ], 403);
             return null;
         }
@@ -272,7 +272,7 @@ final class GameTableController extends AppController
         if ($isGuest && $campaignId !== $this->getGuestCampaignId()) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Forbidden.',
+                'error' => $this->t('errors.dm_only_json'),
             ], 403);
             return null;
         }
@@ -281,7 +281,7 @@ final class GameTableController extends AppController
         if ($campaign === null) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Campaign not found.',
+                'error' => $this->t('table.error_campaign_not_found'),
             ], 404);
             return null;
         }
@@ -289,7 +289,7 @@ final class GameTableController extends AppController
         if (!$isGuest && !$this->canManageCampaign($campaign)) {
             $this->jsonResponse([
                 'ok' => false,
-                'error' => 'Forbidden.',
+                'error' => $this->t('errors.dm_only_json'),
             ], 403);
             return null;
         }
@@ -322,12 +322,12 @@ final class GameTableController extends AppController
         $sessionName = trim((string) ($_SESSION['user']['name'] ?? ''));
 
         if ($this->getUserRole() === 'guest') {
-            $name = $sessionName !== '' ? $sessionName : 'Adventurer';
+            $name = $sessionName !== '' ? $sessionName : $this->t('common.adventurer');
         } else {
             $baseName = $sessionName !== ''
                 ? $sessionName
-                : ($campaign->dmDisplayName() !== '' ? $campaign->dmDisplayName() : 'Dungeon Master');
-            $name = $baseName . ' (DM)';
+                : ($campaign->dmDisplayName() !== '' ? $campaign->dmDisplayName() : $this->t('common.dungeon_master'));
+            $name = $baseName . $this->t('table.dm_roller_suffix');
         }
 
         return mb_substr($name, 0, self::MAX_ROLLER_NAME_LENGTH);
@@ -339,14 +339,15 @@ final class GameTableController extends AppController
     private function parseDiceCounts(mixed $rawDice): array
     {
         if (!is_array($rawDice)) {
-            throw new InvalidArgumentException('Select at least one die to roll.');
+            throw new InvalidArgumentException($this->t('table.error_select_die'));
         }
 
         $counts = [];
+        $hasPositiveCount = false;
         foreach ($rawDice as $key => $value) {
             $normalizedKey = trim((string) $key);
             if (!preg_match('/^d?(\d+)$/i', $normalizedKey, $matches)) {
-                throw new InvalidArgumentException('Unsupported die type.');
+                throw new InvalidArgumentException($this->t('table.error_unsupported_die'));
             }
 
             if (is_int($value)) {
@@ -354,11 +355,27 @@ final class GameTableController extends AppController
             } elseif (is_string($value) && preg_match('/^\d+$/', trim($value)) === 1) {
                 $qty = (int) trim($value);
             } else {
-                throw new InvalidArgumentException('Die quantity must be a whole number.');
+                throw new InvalidArgumentException($this->t('table.error_die_qty_integer'));
             }
 
             $sides = (int) $matches[1];
+            if (!in_array($sides, DiceRoll::ALLOWED_SIDES, true)) {
+                throw new InvalidArgumentException($this->t('table.error_unsupported_die'));
+            }
+
+            if ($qty < 0 || $qty > DiceRoll::MAX_DICE_PER_TYPE) {
+                throw new InvalidArgumentException($this->t('table.error_die_qty_range', ['max' => DiceRoll::MAX_DICE_PER_TYPE]));
+            }
+
+            if ($qty > 0) {
+                $hasPositiveCount = true;
+            }
+
             $counts[$sides] = $qty;
+        }
+
+        if (!$hasPositiveCount) {
+            throw new InvalidArgumentException($this->t('table.error_select_die'));
         }
 
         return $counts;
@@ -371,13 +388,20 @@ final class GameTableController extends AppController
         }
 
         if (is_int($rawModifier)) {
-            return $rawModifier;
+            $modifier = $rawModifier;
+        } elseif (is_string($rawModifier) && preg_match('/^-?\d+$/', trim($rawModifier)) === 1) {
+            $modifier = (int) trim($rawModifier);
+        } else {
+            throw new InvalidArgumentException($this->t('table.error_modifier_integer'));
         }
 
-        if (is_string($rawModifier) && preg_match('/^-?\d+$/', trim($rawModifier)) === 1) {
-            return (int) trim($rawModifier);
+        if ($modifier < DiceRoll::MIN_MODIFIER || $modifier > DiceRoll::MAX_MODIFIER) {
+            throw new InvalidArgumentException($this->t('table.error_modifier_range', [
+                'min' => DiceRoll::MIN_MODIFIER,
+                'max' => DiceRoll::MAX_MODIFIER,
+            ]));
         }
 
-        throw new InvalidArgumentException('Modifier must be a whole number.');
+        return $modifier;
     }
 }
