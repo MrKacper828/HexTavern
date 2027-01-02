@@ -12,6 +12,7 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) ($value 
 $tableJsI18n = isset($jsI18n) && is_callable($jsI18n) ? (string) $jsI18n('js.game_room') : '{}';
 
 $isGuest = ($userRole ?? null) === 'guest';
+$isLobbyLocked = $campaign->isLocked();
 $safeCampaignId = $escape($campaign->id() ?? $campaignId ?? 1);
 $safeCampaignName = $escape($campaign->name() !== '' ? $campaign->name() : $translate('table.default_campaign_name'));
 $rawRoomCode = $campaign->roomCode();
@@ -81,6 +82,25 @@ $navbarContent = ob_get_clean();
             </div>
 
             <div class="session-bar-actions">
+                <?php if (!$isGuest): ?>
+                    <button
+                        type="button"
+                        id="lobby-lock-btn"
+                        class="lobby-lock-btn<?= $isLobbyLocked ? ' is-locked' : '' ?>"
+                        data-locked="<?= $isLobbyLocked ? 'true' : 'false' ?>"
+                        aria-pressed="<?= $isLobbyLocked ? 'true' : 'false' ?>"
+                        title="<?= $escape($translate($isLobbyLocked ? 'table.lobby_unlock_title' : 'table.lobby_lock_title')) ?>"
+                    >
+                        <i class="fa-solid <?= $isLobbyLocked ? 'fa-lock' : 'fa-lock-open' ?>" aria-hidden="true"></i>
+                        <span class="lobby-lock-text"><?= $escape($translate($isLobbyLocked ? 'table.lobby_locked_label' : 'table.lobby_open_label')) ?></span>
+                    </button>
+                <?php else: ?>
+                    <span id="lobby-locked-badge" class="lobby-status-badge is-locked"<?= !$isLobbyLocked ? ' hidden' : '' ?>>
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span><?= $escape($translate('table.lobby_locked_label')) ?></span>
+                    </span>
+                <?php endif; ?>
+
                 <div class="room-code-pill">
                     <span class="room-code-label"><?= $escape($translate('campaigns.room_code_label')) ?></span>
                     <code class="room-code-value"><?= $safeRoomCode ?></code>

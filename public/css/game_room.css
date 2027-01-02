@@ -68,8 +68,69 @@
 .session-bar-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.75rem;
     flex-shrink: 0;
+}
+
+.lobby-lock-btn,
+.lobby-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.56rem 0.9rem;
+    border-radius: 0.4375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.lobby-status-badge[hidden] {
+    display: none;
+}
+
+.lobby-lock-btn {
+    border: 0.0625rem solid rgba(76, 217, 100, 0.38);
+    background: rgba(76, 217, 100, 0.1);
+    color: #b7f2c3;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.lobby-lock-btn i {
+    color: #4cd964;
+    font-size: 0.8125rem;
+}
+
+.lobby-lock-btn:hover:not(:disabled) {
+    background: rgba(76, 217, 100, 0.18);
+    border-color: rgba(76, 217, 100, 0.65);
+    transform: translateY(-0.0625rem);
+}
+
+.lobby-lock-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.lobby-lock-btn.is-locked,
+.lobby-status-badge.is-locked {
+    border: 0.0625rem solid rgba(255, 118, 118, 0.45);
+    background: rgba(200, 48, 48, 0.16);
+    color: #ffd0d0;
+}
+
+.lobby-lock-btn.is-locked i,
+.lobby-status-badge.is-locked i {
+    color: #ff8c8c;
+}
+
+.lobby-lock-btn.is-locked:hover:not(:disabled) {
+    background: rgba(200, 48, 48, 0.26);
+    border-color: rgba(255, 118, 118, 0.7);
 }
 
 .room-code-pill {
@@ -1257,6 +1318,38 @@
     color: #9e4b00;
 }
 
+[data-theme="light"] .lobby-lock-btn {
+    background: rgba(22, 135, 56, 0.1);
+    border-color: rgba(22, 120, 52, 0.42);
+    color: #14532d;
+}
+
+[data-theme="light"] .lobby-lock-btn i {
+    color: #15803d;
+}
+
+[data-theme="light"] .lobby-lock-btn:hover:not(:disabled) {
+    background: rgba(22, 135, 56, 0.18);
+    border-color: rgba(22, 120, 52, 0.65);
+}
+
+[data-theme="light"] .lobby-lock-btn.is-locked,
+[data-theme="light"] .lobby-status-badge.is-locked {
+    background: rgba(180, 35, 35, 0.12);
+    border-color: rgba(168, 28, 28, 0.42);
+    color: #7a1111;
+}
+
+[data-theme="light"] .lobby-lock-btn.is-locked i,
+[data-theme="light"] .lobby-status-badge.is-locked i {
+    color: #a81c1c;
+}
+
+[data-theme="light"] .lobby-lock-btn.is-locked:hover:not(:disabled) {
+    background: rgba(180, 35, 35, 0.2);
+    border-color: rgba(168, 28, 28, 0.62);
+}
+
 [data-theme="light"] .session-title,
 [data-theme="light"] .panel-title,
 [data-theme="light"] .host-name,
@@ -2192,6 +2285,8 @@
         justify-content: space-between;
     }
 
+    .lobby-lock-btn,
+    .lobby-status-badge,
     .dm-notes-btn,
     .roll-tray-btn {
         width: 100%;

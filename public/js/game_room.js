@@ -15,6 +15,8 @@
     const playersCountEl = document.getElementById('players-active-count');
     const feedback = document.getElementById('table-feedback');
     const copyButton = document.querySelector('[data-copy-code]');
+    const lobbyLockBtn = document.getElementById('lobby-lock-btn');
+    const lobbyLockedBadge = document.getElementById('lobby-locked-badge');
 
     const campaignId = chamber?.getAttribute('data-campaign-id')?.trim() || '';
     const MAX_DICE_PER_TYPE = 20;
@@ -41,6 +43,7 @@
     let isRolling = false;
     let isClearing = false;
     let isRefreshing = false;
+    let isTogglingLock = false;
     let lastPlayersSignature = null;
     let lastRollsSignature = null;
     let tableSyncTimerId = null;
@@ -150,6 +153,108 @@
         document.body.removeChild(helper);
 
         return Promise.resolve();
+    }
+
+    function applyLobbyLockState(isLocked) {
+        const locked = Boolean(isLocked);
+
+        if (lobbyLockBtn) {
+            lobbyLockBtn.dataset.locked = String(locked);
+            lobbyLockBtn.setAttribute('aria-pressed', String(locked));
+            lobbyLockBtn.classList.toggle('is-locked', locked);
+            lobbyLockBtn.setAttribute(
+                'title',
+                locked
+                    ? tr('lobby_unlock_title', {}, 'Unlock lobby to allow new guests to join')
+                    : tr('lobby_lock_title', {}, 'Lock lobby to block new guests from joining'),
+            );
+
+            const icon = lobbyLockBtn.querySelector('i');
+            if (icon) {
+                icon.className = locked ? 'fa-solid fa-lock' : 'fa-solid fa-lock-open';
+            }
+
+            const textEl = lobbyLockBtn.querySelector('.lobby-lock-text');
+            if (textEl) {
+                textEl.textContent = locked
+                    ? tr('lobby_locked_label', {}, 'Lobby Locked')
+                    : tr('lobby_open_label', {}, 'Lobby Open');
+            }
+        }
+
+        if (lobbyLockedBadge) {
+            lobbyLockedBadge.hidden = !locked;
+        }
+    }
+
+    async function handleLobbyLockToggle() {
+        if (!lobbyLockBtn || !campaignId || isTogglingLock) {
+            return;
+        }
+
+        const nextLocked = lobbyLockBtn.dataset.locked !== 'true';
+        isTogglingLock = true;
+        lobbyLockBtn.disabled = true;
+
+        try {
+            const response = await fetch(
+                `/campaigns/${encodeURIComponent(campaignId)}/lock`,
+                {
+                    method: 'PATCH',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({ is_locked: nextLocked }),
+                },
+            );
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
+            if (!response.ok || !data || data.ok !== true) {
+                const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                    ? data.error
+                    : tr('lobby_lock_error', {}, 'Could not update lobby lock status.');
+                setRollError(errMsg);
+                announce(errMsg);
+                return;
+            }
+
+            setRollError('');
+            applyLobbyLockState(Boolean(data.is_locked));
+            const statusMessage = typeof data.message === 'string' && data.message.trim() !== ''
+                ? data.message
+                : (data.is_locked
+                    ? tr('lobby_locked_feedback', {}, 'Lobby locked. New guests cannot join.')
+                    : tr('lobby_unlocked_feedback', {}, 'Lobby unlocked. New guests can join.'));
+            announce(statusMessage);
+        } catch (networkError) {
+            const errMsg = tr('lobby_lock_network_error', {}, 'Network error while updating lobby lock status.');
+            setRollError(errMsg);
+            announce(errMsg);
+        } finally {
+            isTogglingLock = false;
+            lobbyLockBtn.disabled = false;
+        }
+    }
+
+    function initLobbyLock() {
+        if (!lobbyLockBtn) {
+            return;
+        }
+
+        lobbyLockBtn.addEventListener('click', handleLobbyLockToggle);
     }
 
     function initRoomCodeCopy() {
@@ -663,6 +768,9 @@
             }
             if (Array.isArray(data.rolls)) {
                 renderRollLog(data.rolls);
+            }
+            if (typeof data.is_locked === 'boolean') {
+                applyLobbyLockState(data.is_locked);
             }
 
             if (!silent) {
@@ -1905,6 +2013,7 @@
     }
 
     initRoomCodeCopy();
+    initLobbyLock();
     initDmNotes();
     initQuickCharacterOverlay();
     localizeServerRollTimes();
