@@ -18,6 +18,7 @@ final class Campaign
         private readonly DateTimeImmutable $createdAt,
         private readonly ?string $dmUsername = null,
         private readonly ?string $dmEmail = null,
+        private readonly bool $isLocked = false,
     ) {
     }
 
@@ -64,6 +65,11 @@ final class Campaign
     public function dmEmail(): ?string
     {
         return $this->dmEmail;
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->isLocked;
     }
 
     public function isOwnedBy(int $userId): bool

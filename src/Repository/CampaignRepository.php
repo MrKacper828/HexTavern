@@ -22,6 +22,7 @@ final class CampaignRepository extends Repository
                 campaigns.name,
                 campaigns.description,
                 campaigns.room_code,
+                campaigns.is_locked,
                 campaigns.last_played_at,
                 campaigns.created_at,
                 users.username AS dm_username,
@@ -50,6 +51,7 @@ final class CampaignRepository extends Repository
                 campaigns.name,
                 campaigns.description,
                 campaigns.room_code,
+                campaigns.is_locked,
                 campaigns.last_played_at,
                 campaigns.created_at,
                 users.username AS dm_username,
@@ -77,6 +79,7 @@ final class CampaignRepository extends Repository
                 campaigns.name,
                 campaigns.description,
                 campaigns.room_code,
+                campaigns.is_locked,
                 campaigns.last_played_at,
                 campaigns.created_at,
                 users.username AS dm_username,
@@ -103,6 +106,7 @@ final class CampaignRepository extends Repository
                 campaigns.name,
                 campaigns.description,
                 campaigns.room_code,
+                campaigns.is_locked,
                 campaigns.last_played_at,
                 campaigns.created_at,
                 users.username AS dm_username,
@@ -150,6 +154,35 @@ final class CampaignRepository extends Repository
         return (int) $statement->fetchColumn();
     }
 
+    public function setLocked(int $campaignId, bool $isLocked): ?Campaign
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE campaigns
+            SET is_locked = :is_locked
+            FROM users
+            WHERE campaigns.id = :id
+              AND users.id = campaigns.dm_id
+            RETURNING
+                campaigns.id,
+                campaigns.dm_id,
+                campaigns.name,
+                campaigns.description,
+                campaigns.room_code,
+                campaigns.is_locked,
+                campaigns.last_played_at,
+                campaigns.created_at,
+                users.username AS dm_username,
+                users.email AS dm_email',
+        );
+        $statement->bindValue(':is_locked', $isLocked, PDO::PARAM_BOOL);
+        $statement->bindValue(':id', $campaignId, PDO::PARAM_INT);
+        $statement->execute();
+
+        $row = $statement->fetch();
+
+        return $row === false ? null : $this->mapCampaign($row);
+    }
+
     private function mapCampaign(array $row): Campaign
     {
         $rawLastPlayed = isset($row['last_played_at']) && trim((string) $row['last_played_at']) !== ''
@@ -166,6 +199,7 @@ final class CampaignRepository extends Repository
             createdAt: new DateTimeImmutable((string) $row['created_at']),
             dmUsername: isset($row['dm_username']) ? (string) $row['dm_username'] : null,
             dmEmail: isset($row['dm_email']) ? (string) $row['dm_email'] : null,
+            isLocked: filter_var($row['is_locked'] ?? false, FILTER_VALIDATE_BOOLEAN),
         );
     }
 }
