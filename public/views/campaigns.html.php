@@ -86,6 +86,11 @@ $navbarContent = ob_get_clean();
                                         <i class="fa-regular fa-calendar" aria-hidden="true"></i>
                                         <span><?= $escape($translate('campaigns.last_played_label', ['date' => $rawLastPlayed])) ?></span>
                                     </p>
+                                    <?php $isCampaignLocked = $campaign->isLocked(); ?>
+                                    <span class="campaign-lock-badge <?= $isCampaignLocked ? 'is-locked' : 'is-open' ?>">
+                                        <i class="fa-solid <?= $isCampaignLocked ? 'fa-lock' : 'fa-lock-open' ?>" aria-hidden="true"></i>
+                                        <span><?= $escape($translate($isCampaignLocked ? 'campaigns.status_locked' : 'campaigns.status_open')) ?></span>
+                                    </span>
                                     <?php if ($isAdmin ?? false): ?>
                                         <span class="campaign-owner-badge">
                                             <i class="fa-solid fa-crown" aria-hidden="true"></i>
