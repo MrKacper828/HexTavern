@@ -724,7 +724,14 @@
             return;
         }
 
-        const nextSignature = JSON.stringify(guests);
+        const nextSignature = JSON.stringify(
+            guests.map((guest) => [
+                guest.id ?? null,
+                typeof guest.guest_name === 'string' ? guest.guest_name : '',
+                typeof guest.character_name === 'string' ? guest.character_name.trim() : '',
+                Boolean(guest.is_online),
+            ]),
+        );
         if (nextSignature === lastGuestsSignature) {
             return;
         }
@@ -891,12 +898,13 @@
                 }
 
                 setGuestsError('');
-                closeKickDialog();
 
                 if (Array.isArray(data.guests)) {
                     lastGuestsSignature = null;
                     renderGuests(data.guests);
                 }
+
+                closeKickDialog();
 
                 const message = typeof data.message === 'string' && data.message.trim() !== ''
                     ? data.message
@@ -936,6 +944,12 @@
         if (kickConfirmBtn) {
             kickConfirmBtn.addEventListener('click', confirmKickGuest);
         }
+
+        kickDialog.addEventListener('cancel', (event) => {
+            if (isKicking) {
+                event.preventDefault();
+            }
+        });
 
         kickDialog.addEventListener('click', (event) => {
             if (event.target === kickDialog && !isKicking) {

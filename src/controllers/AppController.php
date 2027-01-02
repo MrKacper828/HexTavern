@@ -726,7 +726,7 @@ abstract class AppController
                 $isKicked = $guestSession !== null && $guestSession->isKicked();
                 $this->resetSessionWithFlash(
                     'join_warning',
-                    $isKicked ? $this->t('errors.guest_kicked') : null,
+                    ($isKicked && !$this->isPost()) ? $this->t('errors.guest_kicked') : null,
                 );
                 return;
             }
