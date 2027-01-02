@@ -2,14 +2,16 @@
 .admin-users-chamber {
     flex: 1;
     padding: 2.5rem 1.5rem 4rem;
-    background: radial-gradient(
-        circle at 50% 14%,
+    background-color: var(--color-background);
+    background-image: radial-gradient(
+        ellipse 68% 50rem at 50% 12rem,
         rgba(255, 158, 44, 0.1) 0%,
         rgba(90, 54, 31, 0.2) 38%,
         rgba(33, 20, 10, 0.68) 72%,
         var(--color-background) 100%
     );
-    transition: background 0.3s ease;
+    background-repeat: no-repeat;
+    transition: background-color 0.3s ease;
 }
 
 .admin-users-shell {
@@ -464,8 +466,9 @@
 
 /* Motyw jasny */
 [data-theme="light"] .admin-users-chamber {
-    background: radial-gradient(
-        circle at 50% 14%,
+    background-color: var(--color-background);
+    background-image: radial-gradient(
+        ellipse 68% 50rem at 50% 12rem,
         rgba(255, 158, 44, 0.18) 0%,
         rgba(239, 216, 170, 0.52) 45%,
         var(--color-background) 100%
