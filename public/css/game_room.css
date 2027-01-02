@@ -9,14 +9,16 @@
 .table-chamber {
     flex: 1;
     padding: 2rem 1.5rem 3.5rem;
-    background: radial-gradient(
-        circle at 50% 15%,
+    background-color: var(--color-background);
+    background-image: radial-gradient(
+        ellipse 68% 50rem at 50% 12rem,
         rgba(255, 158, 44, 0.11) 0%,
         rgba(90, 54, 31, 0.22) 38%,
         rgba(33, 20, 10, 0.72) 74%,
         var(--color-background) 100%
     );
-    transition: background 0.3s ease;
+    background-repeat: no-repeat;
+    transition: background-color 0.3s ease;
 }
 
 .table-shell {
@@ -401,8 +403,288 @@
 }
 
 .players-list[hidden],
-.players-empty[hidden] {
+.players-empty[hidden],
+.party-tab-panel[hidden],
+.guests-list[hidden],
+.guests-panel-error[hidden] {
     display: none;
+}
+
+.party-panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    padding: 0.3rem;
+    margin-bottom: 0.9rem;
+    border-radius: 0.5rem;
+    background: rgba(16, 9, 4, 0.72);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.16);
+}
+
+.party-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.48rem 0.55rem;
+    border: 0.0625rem solid transparent;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: rgba(240, 220, 194, 0.74);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.party-tab-btn:hover {
+    background: rgba(255, 158, 44, 0.1);
+    color: #f6d7a7;
+}
+
+.party-tab-btn.is-active {
+    background: rgba(255, 158, 44, 0.2);
+    border-color: rgba(255, 158, 44, 0.45);
+    color: #f6d7a7;
+}
+
+.party-tab-btn i {
+    font-size: 0.75rem;
+    color: var(--color-brand);
+}
+
+.party-tab-count {
+    min-width: 1.25rem;
+    padding: 0.05rem 0.35rem;
+    border-radius: 999rem;
+    background: rgba(18, 10, 5, 0.65);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.22);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+    color: #f7ead6;
+}
+
+.guests-panel-error {
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.5rem;
+    background: rgba(185, 28, 28, 0.18);
+    border: 0.0625rem solid rgba(248, 113, 113, 0.45);
+    color: #ffd0d0;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.guests-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.guest-session-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 0.625rem;
+    background: rgba(20, 12, 6, 0.82);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.16);
+}
+
+.guest-session-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.guest-session-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.guest-presence-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.guest-presence-dot.is-online {
+    background: #10b981;
+    box-shadow: 0 0 0.4rem rgba(16, 185, 129, 0.8);
+}
+
+.guest-presence-dot.is-idle {
+    background: #f59e0b;
+    box-shadow: 0 0 0.35rem rgba(245, 158, 11, 0.6);
+}
+
+.guest-session-name {
+    font-family: var(--font1);
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: #f7ead6;
+    overflow-wrap: anywhere;
+}
+
+.guest-presence-label {
+    padding: 0.08rem 0.42rem;
+    border-radius: 999rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.guest-presence-label.is-online {
+    background: rgba(16, 185, 129, 0.14);
+    border: 0.0625rem solid rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+}
+
+.guest-presence-label.is-idle {
+    background: rgba(245, 158, 11, 0.14);
+    border: 0.0625rem solid rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+}
+
+.guest-session-character {
+    margin: 0;
+    font-size: 0.78rem;
+    color: rgba(240, 220, 194, 0.7);
+    overflow-wrap: anywhere;
+}
+
+.guest-kick-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    padding: 0.44rem 0.7rem;
+    border-radius: 0.4375rem;
+    border: 0.0625rem solid rgba(248, 113, 113, 0.45);
+    background: rgba(185, 28, 28, 0.18);
+    color: #ffd0d0;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.guest-kick-btn:hover {
+    background: rgba(185, 28, 28, 0.32);
+    border-color: #f87171;
+    transform: translateY(-0.0625rem);
+}
+
+/* Okno potwierdzenia wyproszenia gościa */
+.kick-confirm-dialog {
+    padding: 0;
+    width: min(calc(100% - 2rem), 29rem);
+    border: 0.0625rem solid rgba(255, 158, 44, 0.38);
+    border-radius: 0.75rem;
+    background: linear-gradient(180deg, #2d1b0f 0%, #1c1008 100%);
+    color: #f7ead6;
+    box-shadow: 0 1.25rem 3rem rgba(0, 0, 0, 0.7);
+}
+
+.kick-confirm-dialog::backdrop {
+    background: rgba(12, 7, 3, 0.76);
+    backdrop-filter: blur(0.2rem);
+}
+
+.kick-dialog-shell {
+    display: flex;
+    flex-direction: column;
+}
+
+.kick-dialog-header {
+    padding: 1.15rem 1.35rem;
+    border-bottom: 0.0625rem solid rgba(255, 158, 44, 0.18);
+}
+
+.kick-dialog-title {
+    margin: 0;
+    font-family: var(--font1);
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #f6d7a7;
+}
+
+.kick-dialog-body {
+    padding: 1.15rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.kick-dialog-desc {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #f7ead6;
+}
+
+.kick-dialog-note {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: rgba(240, 220, 194, 0.72);
+}
+
+.kick-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding: 0.95rem 1.35rem 1.15rem;
+    border-top: 0.0625rem solid rgba(255, 158, 44, 0.16);
+}
+
+.kick-dialog-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.4375rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.kick-dialog-btn.is-cancel {
+    background: rgba(255, 255, 255, 0.06);
+    border: 0.0625rem solid rgba(240, 220, 194, 0.28);
+    color: #f7ead6;
+}
+
+.kick-dialog-btn.is-cancel:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.kick-dialog-btn.is-confirm-kick {
+    background: #b91c1c;
+    border: 0.0625rem solid #f87171;
+    color: #ffffff;
+}
+
+.kick-dialog-btn.is-confirm-kick:hover:not(:disabled) {
+    background: #991b1b;
+}
+
+.kick-dialog-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 .player-card {
@@ -1294,8 +1576,9 @@
 
 /* Motyw jasny */
 [data-theme="light"] .table-chamber {
-    background: radial-gradient(
-        circle at 50% 15%,
+    background-color: var(--color-background);
+    background-image: radial-gradient(
+        ellipse 68% 50rem at 50% 12rem,
         rgba(255, 158, 44, 0.2) 0%,
         rgba(239, 216, 170, 0.5) 45%,
         var(--color-background) 100%
@@ -1452,6 +1735,99 @@
 [data-theme="light"] .player-card:hover {
     background: #ffffff;
     border-color: #9e4b00;
+}
+
+[data-theme="light"] .party-panel-tabs {
+    background: rgba(235, 217, 182, 0.58);
+    border-color: rgba(140, 74, 14, 0.22);
+}
+
+[data-theme="light"] .party-tab-btn {
+    color: rgba(43, 24, 10, 0.74);
+}
+
+[data-theme="light"] .party-tab-btn i {
+    color: #9e4b00;
+}
+
+[data-theme="light"] .party-tab-btn:hover {
+    background: rgba(255, 158, 44, 0.18);
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .party-tab-btn.is-active {
+    background: rgba(255, 252, 245, 0.94);
+    border-color: rgba(158, 75, 0, 0.45);
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .party-tab-count {
+    background: rgba(255, 158, 44, 0.2);
+    border-color: rgba(158, 75, 0, 0.3);
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .guests-panel-error {
+    background: rgba(185, 28, 28, 0.1);
+    border-color: rgba(153, 27, 27, 0.45);
+    color: #7f1d1d;
+}
+
+[data-theme="light"] .guest-session-item {
+    background: rgba(255, 252, 245, 0.85);
+    border-color: rgba(184, 143, 88, 0.52);
+}
+
+[data-theme="light"] .guest-session-name,
+[data-theme="light"] .kick-dialog-title,
+[data-theme="light"] .kick-dialog-desc {
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .guest-session-character,
+[data-theme="light"] .kick-dialog-note {
+    color: rgba(43, 24, 10, 0.72);
+}
+
+[data-theme="light"] .guest-presence-label.is-online {
+    background: rgba(22, 163, 74, 0.14);
+    border-color: rgba(22, 101, 52, 0.4);
+    color: #166534;
+}
+
+[data-theme="light"] .guest-presence-label.is-idle {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(180, 83, 9, 0.42);
+    color: #92400e;
+}
+
+[data-theme="light"] .guest-kick-btn {
+    background: rgba(185, 28, 28, 0.1);
+    border-color: rgba(153, 27, 27, 0.42);
+    color: #991b1b;
+}
+
+[data-theme="light"] .guest-kick-btn:hover {
+    background: rgba(185, 28, 28, 0.2);
+    border-color: rgba(153, 27, 27, 0.65);
+}
+
+[data-theme="light"] .kick-confirm-dialog {
+    background: linear-gradient(180deg, #fffbf2 0%, var(--color-surface) 100%);
+    border-color: rgba(184, 143, 88, 0.6);
+    box-shadow: 0 0.5rem 1.5rem rgba(90, 54, 31, 0.18);
+    color: var(--color-parchment-text);
+}
+
+[data-theme="light"] .kick-dialog-header,
+[data-theme="light"] .kick-dialog-actions {
+    border-color: rgba(140, 74, 14, 0.2);
+}
+
+[data-theme="light"] .kick-dialog-btn.is-cancel {
+    background: rgba(255, 252, 245, 0.85);
+    border-color: rgba(140, 74, 14, 0.35);
+    color: var(--color-parchment-text);
 }
 
 [data-theme="light"] .player-card.is-own-character {
@@ -2359,5 +2735,14 @@
     .quick-save-btn {
         flex: 1;
         justify-content: center;
+    }
+
+    .guest-session-item {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .guest-kick-btn {
+        width: 100%;
     }
 }

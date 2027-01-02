@@ -17,6 +17,18 @@
     const copyButton = document.querySelector('[data-copy-code]');
     const lobbyLockBtn = document.getElementById('lobby-lock-btn');
     const lobbyLockedBadge = document.getElementById('lobby-locked-badge');
+    const partyTabBtns = Array.from(document.querySelectorAll('.party-tab-btn[data-party-tab]'));
+    const partyTabPanel = document.getElementById('party-tab-panel');
+    const guestsTabPanel = document.getElementById('guests-tab-panel');
+    const partyTabCountEl = document.getElementById('party-tab-count');
+    const guestsTabCountEl = document.getElementById('guests-tab-count');
+    const guestsListEl = document.getElementById('guests-list');
+    const guestsEmptyEl = document.getElementById('guests-empty');
+    const guestsErrorEl = document.getElementById('guests-panel-error');
+    const kickDialog = document.getElementById('kick-guest-dialog');
+    const kickDescEl = document.getElementById('kick-guest-dialog-desc');
+    const kickCancelBtn = document.getElementById('kick-guest-cancel');
+    const kickConfirmBtn = document.getElementById('kick-guest-confirm');
 
     const campaignId = chamber?.getAttribute('data-campaign-id')?.trim() || '';
     const MAX_DICE_PER_TYPE = 20;
@@ -46,6 +58,10 @@
     let isTogglingLock = false;
     let lastPlayersSignature = null;
     let lastRollsSignature = null;
+    let lastGuestsSignature = null;
+    let activePartyTab = 'party';
+    let latestPlayersCount = playersListEl ? playersListEl.querySelectorAll('.player-item').length : 0;
+    let latestGuestsCount = guestsListEl ? guestsListEl.querySelectorAll('.guest-session-item').length : 0;
     let tableSyncTimerId = null;
 
     function announce(message) {
@@ -100,13 +116,25 @@
         });
     }
 
+    function resolveSafeRedirectUrl(rawUrl, fallback = '/login') {
+        if (typeof rawUrl === 'string') {
+            const trimmed = rawUrl.trim();
+            if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+                return trimmed;
+            }
+        }
+
+        return fallback;
+    }
+
     function handleRevokedSession(response, data) {
         if (response.status === 401 || (data && data.session_revoked === true)) {
             if (tableSyncTimerId !== null) {
                 window.clearInterval(tableSyncTimerId);
                 tableSyncTimerId = null;
             }
-            window.location.assign('/login');
+            const targetUrl = resolveSafeRedirectUrl(data ? data.redirect_url : null, '/login');
+            window.location.assign(targetUrl);
             return true;
         }
 
@@ -599,6 +627,333 @@
         return item;
     }
 
+    function updatePartyHeaderBadge() {
+        if (!playersCountEl) {
+            return;
+        }
+
+        if (activePartyTab === 'guests') {
+            playersCountEl.textContent = trChoice('guests_count', latestGuestsCount, {}, `${latestGuestsCount} Active Guests`);
+            return;
+        }
+
+        playersCountEl.textContent = trChoice('players_count', latestPlayersCount, {}, `${latestPlayersCount} Characters`);
+    }
+
+    function setGuestsError(message) {
+        if (!guestsErrorEl) {
+            return;
+        }
+
+        if (message && message.trim() !== '') {
+            guestsErrorEl.textContent = message;
+            guestsErrorEl.hidden = false;
+            return;
+        }
+
+        guestsErrorEl.textContent = '';
+        guestsErrorEl.hidden = true;
+    }
+
+    function createGuestSessionItemElement(guest) {
+        const item = document.createElement('li');
+        item.className = 'guest-session-item';
+        const guestId = String(guest.id ?? '');
+        item.setAttribute('data-guest-session-id', guestId);
+
+        const guestName = typeof guest.guest_name === 'string' ? guest.guest_name : '';
+        const characterName = typeof guest.character_name === 'string' ? guest.character_name.trim() : '';
+        const isOnline = Boolean(guest.is_online);
+
+        const info = document.createElement('div');
+        info.className = 'guest-session-info';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'guest-session-name-row';
+
+        const dot = document.createElement('span');
+        dot.className = `guest-presence-dot ${isOnline ? 'is-online' : 'is-idle'}`;
+        dot.setAttribute('aria-hidden', 'true');
+
+        const nameStrong = document.createElement('strong');
+        nameStrong.className = 'guest-session-name';
+        nameStrong.textContent = guestName;
+
+        const statusLabel = document.createElement('span');
+        statusLabel.className = `guest-presence-label ${isOnline ? 'is-online' : 'is-idle'}`;
+        statusLabel.textContent = isOnline
+            ? tr('guest_status_online', {}, 'At table')
+            : tr('guest_status_idle', {}, 'Idle');
+
+        nameRow.append(dot, nameStrong, statusLabel);
+
+        const charLine = document.createElement('p');
+        charLine.className = 'guest-session-character';
+        charLine.textContent = characterName !== ''
+            ? tr('guest_linked_character', { name: characterName }, `Character: ${characterName}`)
+            : tr('guest_no_character', {}, 'No linked character');
+
+        info.append(nameRow, charLine);
+
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'guest-kick-btn';
+        kickBtn.setAttribute('data-kick-guest-id', guestId);
+        kickBtn.setAttribute('data-kick-guest-name', guestName);
+        kickBtn.setAttribute('data-kick-character-name', characterName);
+        kickBtn.setAttribute(
+            'aria-label',
+            tr('guest_kick_aria', { name: guestName }, `Remove guest ${guestName} from the table`),
+        );
+
+        const kickIcon = document.createElement('i');
+        kickIcon.className = 'fa-solid fa-user-xmark';
+        kickIcon.setAttribute('aria-hidden', 'true');
+
+        const kickText = document.createElement('span');
+        kickText.textContent = tr('guest_kick_btn', {}, 'Kick');
+
+        kickBtn.append(kickIcon, kickText);
+        item.append(info, kickBtn);
+
+        return item;
+    }
+
+    function renderGuests(guests) {
+        if (!guestsListEl) {
+            return;
+        }
+
+        const nextSignature = JSON.stringify(guests);
+        if (nextSignature === lastGuestsSignature) {
+            return;
+        }
+
+        lastGuestsSignature = nextSignature;
+        latestGuestsCount = guests.length;
+
+        if (guestsTabCountEl) {
+            guestsTabCountEl.textContent = String(guests.length);
+        }
+        updatePartyHeaderBadge();
+
+        const hasGuests = guests.length > 0;
+        const fragment = document.createDocumentFragment();
+        guests.forEach((guest) => {
+            fragment.appendChild(createGuestSessionItemElement(guest));
+        });
+
+        guestsListEl.replaceChildren(fragment);
+        guestsListEl.hidden = !hasGuests;
+        if (guestsEmptyEl) {
+            guestsEmptyEl.hidden = hasGuests;
+        }
+    }
+
+    function initGuestsPanel() {
+        if (partyTabBtns.length === 0 || !partyTabPanel || !guestsTabPanel) {
+            return;
+        }
+
+        const guestsTabBtn = document.getElementById('guests-tab-btn');
+        let pendingKickGuest = null;
+        let lastKickTrigger = null;
+        let isKicking = false;
+
+        function setActivePartyTab(tabKey) {
+            activePartyTab = tabKey === 'guests' ? 'guests' : 'party';
+
+            partyTabBtns.forEach((btn) => {
+                const isSelected = btn.getAttribute('data-party-tab') === activePartyTab;
+                btn.classList.toggle('is-active', isSelected);
+                btn.setAttribute('aria-selected', String(isSelected));
+            });
+
+            partyTabPanel.hidden = activePartyTab !== 'party';
+            guestsTabPanel.hidden = activePartyTab !== 'guests';
+            updatePartyHeaderBadge();
+        }
+
+        partyTabBtns.forEach((btn, index) => {
+            btn.addEventListener('click', () => {
+                const nextTab = btn.getAttribute('data-party-tab') || 'party';
+                setActivePartyTab(nextTab);
+            });
+
+            btn.addEventListener('keydown', (event) => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+                    return;
+                }
+                event.preventDefault();
+                const direction = event.key === 'ArrowRight' ? 1 : -1;
+                const nextBtn = partyTabBtns[(index + direction + partyTabBtns.length) % partyTabBtns.length];
+                if (nextBtn) {
+                    setActivePartyTab(nextBtn.getAttribute('data-party-tab') || 'party');
+                    nextBtn.focus();
+                }
+            });
+        });
+
+        if (!guestsListEl || !kickDialog) {
+            return;
+        }
+
+        function closeKickDialog() {
+            if (kickDialog.open) {
+                kickDialog.close();
+            }
+        }
+
+        function openKickDialog(triggerBtn) {
+            const guestId = (triggerBtn.getAttribute('data-kick-guest-id') || '').trim();
+            if (!guestId) {
+                return;
+            }
+
+            const guestName = triggerBtn.getAttribute('data-kick-guest-name') || '';
+            const characterName = (triggerBtn.getAttribute('data-kick-character-name') || '').trim();
+
+            pendingKickGuest = { id: guestId, name: guestName, characterName };
+            lastKickTrigger = triggerBtn;
+
+            if (kickDescEl) {
+                kickDescEl.textContent = characterName !== ''
+                    ? tr(
+                        'kick_dialog_desc_with_char',
+                        { name: guestName, character: characterName },
+                        `Are you sure you want to remove guest "${guestName}" (character: ${characterName}) from the table?`,
+                    )
+                    : tr(
+                        'kick_dialog_desc',
+                        { name: guestName },
+                        `Are you sure you want to remove guest "${guestName}" from the table?`,
+                    );
+            }
+
+            if (kickConfirmBtn) {
+                kickConfirmBtn.disabled = false;
+            }
+            if (kickCancelBtn) {
+                kickCancelBtn.disabled = false;
+            }
+
+            if (!kickDialog.open) {
+                kickDialog.showModal();
+            }
+        }
+
+        async function confirmKickGuest() {
+            if (!pendingKickGuest || !campaignId || isKicking) {
+                return;
+            }
+
+            const target = pendingKickGuest;
+            isKicking = true;
+            if (kickConfirmBtn) {
+                kickConfirmBtn.disabled = true;
+            }
+            if (kickCancelBtn) {
+                kickCancelBtn.disabled = true;
+            }
+
+            try {
+                const response = await fetch(
+                    `/campaigns/${encodeURIComponent(campaignId)}/guests/${encodeURIComponent(target.id)}/kick`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            Accept: 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-Token': getCsrfToken(),
+                        },
+                    },
+                );
+
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (parseError) {
+                    data = null;
+                }
+
+                if (handleRevokedSession(response, data)) {
+                    return;
+                }
+
+                if (!response.ok || !data || data.ok !== true) {
+                    const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
+                        ? data.error
+                        : tr('kick_error', {}, 'Could not remove this guest from the table.');
+                    setGuestsError(errMsg);
+                    announce(errMsg);
+                    closeKickDialog();
+                    return;
+                }
+
+                setGuestsError('');
+                closeKickDialog();
+
+                if (Array.isArray(data.guests)) {
+                    lastGuestsSignature = null;
+                    renderGuests(data.guests);
+                }
+
+                const message = typeof data.message === 'string' && data.message.trim() !== ''
+                    ? data.message
+                    : tr('kick_success_fallback', {}, 'Guest removed from the table.');
+                announce(message);
+            } catch (networkError) {
+                const errMsg = tr('kick_network_error', {}, 'Network error while removing guest from the table.');
+                setGuestsError(errMsg);
+                announce(errMsg);
+                closeKickDialog();
+            } finally {
+                isKicking = false;
+                if (kickConfirmBtn) {
+                    kickConfirmBtn.disabled = false;
+                }
+                if (kickCancelBtn) {
+                    kickCancelBtn.disabled = false;
+                }
+            }
+        }
+
+        guestsListEl.addEventListener('click', (event) => {
+            const btn = event.target instanceof Element
+                ? event.target.closest('.guest-kick-btn[data-kick-guest-id]')
+                : null;
+            if (!btn) {
+                return;
+            }
+
+            openKickDialog(btn);
+        });
+
+        if (kickCancelBtn) {
+            kickCancelBtn.addEventListener('click', closeKickDialog);
+        }
+
+        if (kickConfirmBtn) {
+            kickConfirmBtn.addEventListener('click', confirmKickGuest);
+        }
+
+        kickDialog.addEventListener('click', (event) => {
+            if (event.target === kickDialog && !isKicking) {
+                closeKickDialog();
+            }
+        });
+
+        kickDialog.addEventListener('close', () => {
+            pendingKickGuest = null;
+            if (lastKickTrigger && lastKickTrigger.isConnected) {
+                lastKickTrigger.focus();
+            } else if (guestsTabBtn && guestsTabBtn.isConnected && activePartyTab === 'guests') {
+                guestsTabBtn.focus();
+            }
+            lastKickTrigger = null;
+        });
+    }
+
     function renderPlayers(players) {
         if (!playersListEl) {
             return;
@@ -610,10 +965,12 @@
         }
 
         lastPlayersSignature = nextSignature;
+        latestPlayersCount = players.length;
 
-        if (playersCountEl) {
-            playersCountEl.textContent = trChoice('players_count', players.length, {}, `${players.length} Characters`);
+        if (partyTabCountEl) {
+            partyTabCountEl.textContent = String(players.length);
         }
+        updatePartyHeaderBadge();
 
         const hasPlayers = players.length > 0;
         const fragment = document.createDocumentFragment();
@@ -771,6 +1128,9 @@
             }
             if (typeof data.is_locked === 'boolean') {
                 applyLobbyLockState(data.is_locked);
+            }
+            if (Array.isArray(data.guests)) {
+                renderGuests(data.guests);
             }
 
             if (!silent) {
@@ -1811,6 +2171,10 @@
                     data = null;
                 }
 
+                if (handleRevokedSession(response, data)) {
+                    return;
+                }
+
                 if (!response.ok || !data || data.ok !== true || !data.character) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
@@ -1955,6 +2319,10 @@
                     loadingEl.hidden = true;
                 }
 
+                if (handleRevokedSession(response, data)) {
+                    return;
+                }
+
                 if (!response.ok || !data || data.ok !== true || !data.character) {
                     const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                         ? data.error
@@ -2014,6 +2382,7 @@
 
     initRoomCodeCopy();
     initLobbyLock();
+    initGuestsPanel();
     initDmNotes();
     initQuickCharacterOverlay();
     localizeServerRollTimes();
