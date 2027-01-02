@@ -70,6 +70,9 @@ return [
         'account_suspended_title' => 'Konto zawieszone',
         'account_suspended' => 'To konto zostało zawieszone przez administratora.',
         'session_invalid' => 'Twoja sesja wygasła. Zaloguj się ponownie.',
+        'guest_kicked_title' => 'Wyproszono z sesji',
+        'guest_kicked' => 'Zostałeś wyproszony ze stołu przez Mistrza Gry. Możesz dołączyć ponownie, podając kod pokoju i swoje imię.',
+        'guest_session_invalid' => 'Twoja sesja gościa nie jest już aktywna. Dołącz ponownie do stołu.',
         'dm_only_json' => 'Brak dostępu.',
         'dm_only_page' => 'Tylko Mistrzowie Gry mogą wykonać tę akcję.',
         'admin_only_json' => 'Wymagane uprawnienia administratora.',
@@ -362,6 +365,8 @@ return [
         'error_is_locked_bool' => 'Pole is_locked musi być wartością logiczną.',
         'lobby_locked_success' => 'Pokój został zablokowany. Nowi goście nie mogą dołączyć, dopóki go nie odblokujesz.',
         'lobby_unlocked_success' => 'Pokój został odblokowany. Nowi goście mogą dołączać za pomocą kodu pokoju.',
+        'error_guest_session_not_found' => 'Nie znaleziono aktywnej sesji gościa.',
+        'guest_kicked_success' => 'Wyproszono gracza :name ze stołu. Karta postaci pozostała w kampanii.',
     ],
     'upload' => [
         'too_large' => 'Obraz portretu jest zbyt duży (maksymalny rozmiar to 2 MB).',

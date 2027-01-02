@@ -11,6 +11,7 @@ use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Repository\DiceRollRepository;
 use App\Repository\DmNoteRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\UserRepository;
 use DateTimeImmutable;
 use PDOException;
@@ -32,8 +33,9 @@ final class CampaignController extends AppController
         ?DiceRollRepository $diceRollRepository = null,
         ?DmNoteRepository $dmNoteRepository = null,
         ?UserRepository $userRepository = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
-        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository);
+        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository, null, $guestSessionRepository);
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
         $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();
@@ -202,6 +204,7 @@ final class CampaignController extends AppController
         );
 
         $dmNotes = $isGuest ? [] : $this->dmNoteRepository->findContentMapByCampaignId($id);
+        $activeGuests = $isGuest ? [] : $this->getGuestSessionRepository()->findActiveByCampaignId($id);
 
         $this->render('game_room', [
             'pageTitle' => $this->t('campaigns.table_page_title'),
@@ -214,6 +217,7 @@ final class CampaignController extends AppController
             'diceTypes' => $this->getDiceTypes(),
             'rollLog' => $rollLog,
             'dmNotes' => $dmNotes,
+            'activeGuests' => $activeGuests,
         ]);
     }
 
@@ -223,6 +227,7 @@ final class CampaignController extends AppController
 
         $this->render('join', [
             'pageTitle' => $this->t('join.page_title'),
+            'warningMessage' => $this->pullFlash('join_warning'),
         ]);
     }
 
@@ -294,14 +299,23 @@ final class CampaignController extends AppController
         $this->ensureSession();
         session_regenerate_id(true);
 
+        $guestToken = bin2hex(random_bytes(32));
+
         $_SESSION['user'] = [
             'name' => $username,
             'role' => 'guest',
             'room_code' => $campaign->roomCode(),
             'campaign_id' => $campaign->id(),
+            'guest_token' => $guestToken,
         ];
 
-        $this->resolveGuestCharacterId($campaign->id());
+        $characterId = $this->resolveGuestCharacterId($campaign->id());
+        $this->getGuestSessionRepository()->create(
+            $campaign->id(),
+            $characterId,
+            hash('sha256', $guestToken),
+            $username,
+        );
 
         $this->redirect('/campaigns/' . $campaign->id());
     }

@@ -70,6 +70,9 @@ return [
         'account_suspended_title' => 'Account Suspended',
         'account_suspended' => 'This account has been suspended by an administrator.',
         'session_invalid' => 'Your session is no longer valid. Please sign in again.',
+        'guest_kicked_title' => 'Removed from Session',
+        'guest_kicked' => 'You have been removed from the table by the Dungeon Master. You can rejoin with the room code and your name.',
+        'guest_session_invalid' => 'Your guest session is no longer active. Please join the table again.',
         'dm_only_json' => 'Forbidden.',
         'dm_only_page' => 'Only Dungeon Masters can perform this action.',
         'admin_only_json' => 'Administrator access required.',
@@ -356,6 +359,8 @@ return [
         'error_is_locked_bool' => 'Field is_locked must be a boolean.',
         'lobby_locked_success' => 'Lobby locked. New guests cannot join until you unlock it.',
         'lobby_unlocked_success' => 'Lobby unlocked. New guests can join with the room code.',
+        'error_guest_session_not_found' => 'Active guest session not found.',
+        'guest_kicked_success' => 'Removed :name from the table. Their character scroll remains in the campaign.',
     ],
     'upload' => [
         'too_large' => 'Portrait image is too large (maximum size is 2 MB).',

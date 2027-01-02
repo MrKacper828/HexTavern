@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Repository\GuestSessionRepository;
 use App\Repository\PasswordResetTokenRepository;
 use App\Repository\PendingRegistrationRepository;
 use App\Repository\UserRepository;
@@ -32,8 +33,9 @@ final class SecurityController extends AppController
         ?PasswordResetTokenRepository $passwordResetTokenRepository = null,
         ?VerificationCodeService $verificationCodeService = null,
         ?MailService $mailService = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
-        parent::__construct(null, $userRepository ?? new UserRepository());
+        parent::__construct(null, $userRepository ?? new UserRepository(), null, $guestSessionRepository);
         $this->loginRateLimiter = $loginRateLimiter ?? new LoginRateLimiter();
         $this->pendingRegistrationRepository = $pendingRegistrationRepository ?? new PendingRegistrationRepository();
         $this->passwordResetTokenRepository = $passwordResetTokenRepository ?? new PasswordResetTokenRepository();
@@ -165,6 +167,13 @@ final class SecurityController extends AppController
     {
         if (!$this->verifyCsrfOrFail()) {
             return;
+        }
+
+        if ($this->getUserRole() === 'guest') {
+            $tokenHash = $this->getGuestTokenHash();
+            if ($tokenHash !== null) {
+                $this->getGuestSessionRepository()->markLeftByTokenHash($tokenHash);
+            }
         }
 
         $this->destroyCurrentSession();

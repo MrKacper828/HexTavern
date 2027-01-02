@@ -8,11 +8,14 @@ use App\Model\Campaign;
 use App\Model\Character;
 use App\Model\DiceRoll;
 use App\Model\DmNote;
+use App\Model\GuestSession;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Repository\DiceRollRepository;
 use App\Repository\DmNoteRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\UserRepository;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use JsonException;
 
@@ -31,8 +34,9 @@ final class GameTableController extends AppController
         ?DmNoteRepository $dmNoteRepository = null,
         ?CharacterRepository $characterRepository = null,
         ?UserRepository $userRepository = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
-        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository);
+        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository, null, $guestSessionRepository);
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->diceRollRepository = $diceRollRepository ?? new DiceRollRepository();
         $this->dmNoteRepository = $dmNoteRepository ?? new DmNoteRepository();
@@ -74,13 +78,66 @@ final class GameTableController extends AppController
 
         $rolls = $this->diceRollRepository->findRecentByCampaignId($id, self::RECENT_ROLLS_LIMIT);
 
-        $this->jsonResponse([
+        $responsePayload = [
             'ok' => true,
             'is_locked' => $campaign->isLocked(),
             'players' => $players,
             'rolls' => array_map(
                 static fn (DiceRoll $roll): array => $roll->toApiArray(),
                 $rolls,
+            ),
+        ];
+
+        if (!$isGuest) {
+            $now = new DateTimeImmutable();
+            $activeGuests = $this->getGuestSessionRepository()->findActiveByCampaignId($id);
+            $responsePayload['guests'] = array_map(
+                static fn (GuestSession $guest): array => $guest->toApiArray($now),
+                $activeGuests,
+            );
+        }
+
+        $this->jsonResponse($responsePayload);
+    }
+
+    public function kickGuest(int $id, int $guestSessionId): void
+    {
+        $this->requireDm(true);
+
+        if (!$this->verifyCsrfOrFail(true)) {
+            return;
+        }
+
+        $campaign = $this->findAuthorizedCampaign($id, true);
+        if ($campaign === null) {
+            return;
+        }
+
+        $kicked = $this->getGuestSessionRepository()->markKicked($id, $guestSessionId);
+        if ($kicked === null) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => $this->t('table.error_guest_session_not_found'),
+            ], 404);
+            return;
+        }
+
+        error_log(sprintf(
+            '[HexTavern][Lobby] Actor id=%d kicked guest_session id=%d from campaign id=%d',
+            $this->getCurrentUserId() ?? 0,
+            $kicked->id(),
+            $campaign->id(),
+        ));
+
+        $now = new DateTimeImmutable();
+        $activeGuests = $this->getGuestSessionRepository()->findActiveByCampaignId($id);
+
+        $this->jsonResponse([
+            'ok' => true,
+            'message' => $this->t('table.guest_kicked_success', ['name' => $kicked->guestName()]),
+            'guests' => array_map(
+                static fn (GuestSession $guest): array => $guest->toApiArray($now),
+                $activeGuests,
             ),
         ]);
     }
