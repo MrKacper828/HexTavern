@@ -12,6 +12,7 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) ($value 
 $tableJsI18n = isset($jsI18n) && is_callable($jsI18n) ? (string) $jsI18n('js.game_room') : '{}';
 
 $isGuest = ($userRole ?? null) === 'guest';
+$isLobbyLocked = $campaign->isLocked();
 $safeCampaignId = $escape($campaign->id() ?? $campaignId ?? 1);
 $safeCampaignName = $escape($campaign->name() !== '' ? $campaign->name() : $translate('table.default_campaign_name'));
 $rawRoomCode = $campaign->roomCode();
@@ -30,6 +31,8 @@ $guestCharacterId = isset($guestCharacterId) && is_numeric($guestCharacterId) ? 
 $diceTypes = is_array($diceTypes ?? null) ? $diceTypes : [];
 $rollLog = is_array($rollLog ?? null) ? $rollLog : [];
 $dmNotes = is_array($dmNotes ?? null) ? $dmNotes : [];
+$activeGuests = is_array($activeGuests ?? null) ? $activeGuests : [];
+$guestsReferenceTime = new DateTimeImmutable();
 
 $dieSvgShapes = [
     'd4' => '<polygon points="12,3 21,19 3,19" />',
@@ -81,6 +84,25 @@ $navbarContent = ob_get_clean();
             </div>
 
             <div class="session-bar-actions">
+                <?php if (!$isGuest): ?>
+                    <button
+                        type="button"
+                        id="lobby-lock-btn"
+                        class="lobby-lock-btn<?= $isLobbyLocked ? ' is-locked' : '' ?>"
+                        data-locked="<?= $isLobbyLocked ? 'true' : 'false' ?>"
+                        aria-pressed="<?= $isLobbyLocked ? 'true' : 'false' ?>"
+                        title="<?= $escape($translate($isLobbyLocked ? 'table.lobby_unlock_title' : 'table.lobby_lock_title')) ?>"
+                    >
+                        <i class="fa-solid <?= $isLobbyLocked ? 'fa-lock' : 'fa-lock-open' ?>" aria-hidden="true"></i>
+                        <span class="lobby-lock-text"><?= $escape($translate($isLobbyLocked ? 'table.lobby_locked_label' : 'table.lobby_open_label')) ?></span>
+                    </button>
+                <?php else: ?>
+                    <span id="lobby-locked-badge" class="lobby-status-badge is-locked"<?= !$isLobbyLocked ? ' hidden' : '' ?>>
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <span><?= $escape($translate('table.lobby_locked_label')) ?></span>
+                    </span>
+                <?php endif; ?>
+
                 <div class="room-code-pill">
                     <span class="room-code-label"><?= $escape($translate('campaigns.room_code_label')) ?></span>
                     <code class="room-code-value"><?= $safeRoomCode ?></code>
@@ -137,6 +159,38 @@ $navbarContent = ob_get_clean();
                         <span id="players-active-count" class="active-count-badge"><?= $escape($translateChoice('table.players_count', count($players))) ?></span>
                     </div>
 
+                    <?php if (!$isGuest): ?>
+                        <div class="party-panel-tabs" role="tablist" aria-label="<?= $escape($translate('table.party_tabs_aria')) ?>">
+                            <button
+                                type="button"
+                                id="party-tab-btn"
+                                class="party-tab-btn is-active"
+                                role="tab"
+                                aria-selected="true"
+                                aria-controls="party-tab-panel"
+                                data-party-tab="party"
+                            >
+                                <i class="fa-solid fa-users" aria-hidden="true"></i>
+                                <span><?= $escape($translate('table.party_heading')) ?></span>
+                                <span id="party-tab-count" class="party-tab-count"><?= count($players) ?></span>
+                            </button>
+                            <button
+                                type="button"
+                                id="guests-tab-btn"
+                                class="party-tab-btn"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="guests-tab-panel"
+                                data-party-tab="guests"
+                            >
+                                <i class="fa-solid fa-user-clock" aria-hidden="true"></i>
+                                <span><?= $escape($translate('table.guests_heading')) ?></span>
+                                <span id="guests-tab-count" class="party-tab-count"><?= count($activeGuests) ?></span>
+                            </button>
+                        </div>
+                    <?php endif; ?>
+
+                    <div id="party-tab-panel" class="party-tab-panel"<?= !$isGuest ? ' role="tabpanel" aria-labelledby="party-tab-btn"' : '' ?>>
                     <p id="players-empty" class="players-empty"<?= $players !== [] ? ' hidden' : '' ?>><?= $escape($translate('table.players_empty')) ?></p>
 
                     <ul id="players-list" class="players-list"<?= $players === [] ? ' hidden' : '' ?>>
@@ -209,6 +263,51 @@ $navbarContent = ob_get_clean();
                                 </li>
                         <?php endforeach; ?>
                     </ul>
+                    </div>
+
+                    <?php if (!$isGuest): ?>
+                        <div id="guests-tab-panel" class="party-tab-panel" role="tabpanel" aria-labelledby="guests-tab-btn" hidden>
+                            <div id="guests-panel-error" class="guests-panel-error" role="alert" hidden></div>
+                            <p id="guests-empty" class="players-empty"<?= $activeGuests !== [] ? ' hidden' : '' ?>><?= $escape($translate('table.guests_empty')) ?></p>
+                            <ul id="guests-list" class="guests-list"<?= $activeGuests === [] ? ' hidden' : '' ?>>
+                                <?php foreach ($activeGuests as $guest): ?>
+                                    <?php
+                                    $guestId = $escape($guest->id());
+                                    $rawGuestName = $guest->guestName();
+                                    $safeGuestName = $escape($rawGuestName);
+                                    $rawCharName = trim((string) ($guest->characterName() ?? ''));
+                                    $safeCharName = $escape($rawCharName);
+                                    $isGuestOnline = $guest->isOnline($guestsReferenceTime);
+                                    ?>
+                                    <li class="guest-session-item" data-guest-session-id="<?= $guestId ?>">
+                                        <div class="guest-session-info">
+                                            <div class="guest-session-name-row">
+                                                <span class="guest-presence-dot <?= $isGuestOnline ? 'is-online' : 'is-idle' ?>" aria-hidden="true"></span>
+                                                <strong class="guest-session-name"><?= $safeGuestName ?></strong>
+                                                <span class="guest-presence-label <?= $isGuestOnline ? 'is-online' : 'is-idle' ?>"><?= $escape($translate($isGuestOnline ? 'table.guest_status_online' : 'table.guest_status_idle')) ?></span>
+                                            </div>
+                                            <p class="guest-session-character">
+                                                <?= $escape($rawCharName !== ''
+                                                    ? $translate('table.guest_linked_character', ['name' => $rawCharName])
+                                                    : $translate('table.guest_no_character')) ?>
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="guest-kick-btn"
+                                            data-kick-guest-id="<?= $guestId ?>"
+                                            data-kick-guest-name="<?= $safeGuestName ?>"
+                                            data-kick-character-name="<?= $safeCharName ?>"
+                                            aria-label="<?= $escape($translate('table.guest_kick_aria', ['name' => $rawGuestName])) ?>"
+                                        >
+                                            <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>
+                                            <span><?= $escape($translate('table.guest_kick_btn')) ?></span>
+                                        </button>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
                 </section>
             </aside>
 
@@ -532,3 +631,24 @@ $navbarContent = ob_get_clean();
         </footer>
     </div>
 </dialog>
+
+<?php if (!$isGuest): ?>
+    <dialog id="kick-guest-dialog" class="kick-confirm-dialog" aria-labelledby="kick-guest-dialog-title">
+        <div class="kick-dialog-shell">
+            <div class="kick-dialog-header">
+                <h2 id="kick-guest-dialog-title" class="kick-dialog-title"><?= $escape($translate('table.kick_dialog_title')) ?></h2>
+            </div>
+            <div class="kick-dialog-body">
+                <p id="kick-guest-dialog-desc" class="kick-dialog-desc"></p>
+                <p class="kick-dialog-note"><?= $escape($translate('table.kick_dialog_note')) ?></p>
+            </div>
+            <div class="kick-dialog-actions">
+                <button type="button" id="kick-guest-cancel" class="kick-dialog-btn is-cancel"><?= $escape($translate('table.kick_dialog_cancel')) ?></button>
+                <button type="button" id="kick-guest-confirm" class="kick-dialog-btn is-confirm-kick">
+                    <i class="fa-solid fa-user-xmark" aria-hidden="true"></i>
+                    <span><?= $escape($translate('table.kick_dialog_confirm')) ?></span>
+                </button>
+            </div>
+        </div>
+    </dialog>
+<?php endif; ?>

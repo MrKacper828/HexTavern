@@ -10,6 +10,7 @@ use App\Model\CharacterSpell;
 use App\Model\CharacterWeapon;
 use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\UserRepository;
 use App\Service\AvatarUploader;
 use RuntimeException;
@@ -25,8 +26,9 @@ final class CharacterController extends AppController
         ?CharacterRepository $characterRepository = null,
         ?AvatarUploader $avatarUploader = null,
         ?UserRepository $userRepository = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
-        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository);
+        parent::__construct($characterRepository ?? new CharacterRepository(), $userRepository, null, $guestSessionRepository);
         $this->campaignRepository = $campaignRepository ?? new CampaignRepository();
         $this->avatarUploader = $avatarUploader ?? new AvatarUploader();
     }

@@ -30,6 +30,26 @@
         return meta ? (meta.getAttribute('content') || '') : '';
     }
 
+    function resolveSafeRedirectUrl(rawUrl, fallback = '/login') {
+        if (typeof rawUrl === 'string') {
+            const trimmed = rawUrl.trim();
+            if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+                return trimmed;
+            }
+        }
+
+        return fallback;
+    }
+
+    function handleRevokedSession(response, data) {
+        if (response.status === 401 || (data && data.session_revoked === true)) {
+            window.location.assign(resolveSafeRedirectUrl(data ? data.redirect_url : null, '/login'));
+            return true;
+        }
+
+        return false;
+    }
+
     let pendingCard = null;
     let pendingCharacterId = null;
     let pendingCharacterName = '';
@@ -134,6 +154,10 @@
                 data = await response.json();
             } catch (parseError) {
                 data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
             }
 
             if (!response.ok || !data || data.ok !== true) {

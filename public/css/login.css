@@ -662,6 +662,26 @@
     font-weight: 600;
 }
 
+.tome-card.parchment-card .form-flash {
+    background: rgba(28, 125, 64, 0.14);
+    border-color: rgba(22, 101, 52, 0.48);
+}
+
+.tome-card.parchment-card .form-flash-item {
+    color: #144d2a;
+    font-weight: 600;
+}
+
+.tome-card.parchment-card .form-warning {
+    background: rgba(168, 92, 0, 0.16);
+    border-color: rgba(140, 68, 0, 0.52);
+}
+
+.tome-card.parchment-card .form-warning-item {
+    color: #5c2b00;
+    font-weight: 600;
+}
+
 .tome-card.parchment-card .field-label {
     color: var(--color-parchment-text);
     font-weight: 700;

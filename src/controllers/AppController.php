@@ -6,7 +6,9 @@ namespace App\Controller;
 
 use App\Model\Campaign;
 use App\Model\Character;
+use App\Model\GuestSession;
 use App\Repository\CharacterRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\UserRepository;
 use App\Service\Translator;
 
@@ -15,15 +17,18 @@ abstract class AppController
     protected ?CharacterRepository $characterRepository = null;
     protected ?UserRepository $userRepository = null;
     protected ?Translator $translator = null;
+    protected ?GuestSessionRepository $guestSessionRepository = null;
 
     public function __construct(
         ?CharacterRepository $characterRepository = null,
         ?UserRepository $userRepository = null,
         ?Translator $translator = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
         $this->characterRepository = $characterRepository;
         $this->userRepository = $userRepository;
         $this->translator = $translator;
+        $this->guestSessionRepository = $guestSessionRepository;
     }
 
     protected function resolveLocale(): string
@@ -140,6 +145,36 @@ abstract class AppController
         }
 
         return $this->userRepository;
+    }
+
+    protected function getGuestSessionRepository(): GuestSessionRepository
+    {
+        if ($this->guestSessionRepository === null) {
+            $this->guestSessionRepository = new GuestSessionRepository();
+        }
+
+        return $this->guestSessionRepository;
+    }
+
+    protected function getGuestTokenHash(): ?string
+    {
+        $this->ensureSession();
+
+        $token = $_SESSION['user']['guest_token'] ?? null;
+        if (!is_string($token) || trim($token) === '') {
+            return null;
+        }
+
+        return hash('sha256', $token);
+    }
+
+    protected function findCurrentGuestSession(): ?GuestSession
+    {
+        $tokenHash = $this->getGuestTokenHash();
+
+        return $tokenHash !== null
+            ? $this->getGuestSessionRepository()->findByTokenHash($tokenHash)
+            : null;
     }
 
     protected function render(string $template, array $variables = []): void
@@ -405,7 +440,7 @@ abstract class AppController
         session_destroy();
     }
 
-    protected function resetSessionForLoginRedirect(?string $warningFlash = null): void
+    protected function resetSessionWithFlash(string $flashKey, ?string $message = null): void
     {
         $this->ensureSession();
 
@@ -414,9 +449,14 @@ abstract class AppController
         session_regenerate_id(true);
         $this->applySessionCookieLifetime(0);
 
-        if ($warningFlash !== null && $warningFlash !== '') {
-            $this->setFlash('auth_warning', $warningFlash);
+        if ($message !== null && $message !== '') {
+            $this->setFlash($flashKey, $message);
         }
+    }
+
+    protected function resetSessionForLoginRedirect(?string $warningFlash = null): void
+    {
+        $this->resetSessionWithFlash('auth_warning', $warningFlash);
     }
 
     protected function requireAuthenticated(bool $asJson = false): void
@@ -426,7 +466,50 @@ abstract class AppController
         $role = $this->getUserRole();
         if ($role !== null) {
             if ($role === 'guest') {
-                return;
+                $guestSession = $this->findCurrentGuestSession();
+                $isValidGuestSession = $guestSession !== null
+                    && $guestSession->isActive()
+                    && $guestSession->campaignId() === $this->getGuestCampaignId();
+
+                if ($isValidGuestSession) {
+                    if ($guestSession->shouldTouchLastSeen()) {
+                        $this->getGuestSessionRepository()->touchLastSeen($guestSession->id());
+                    }
+
+                    return;
+                }
+
+                $isKicked = $guestSession !== null && $guestSession->isKicked();
+                $message = $isKicked
+                    ? $this->t('errors.guest_kicked')
+                    : $this->t('errors.guest_session_invalid');
+                $statusCode = $isKicked ? 403 : 401;
+
+                if ($asJson) {
+                    $this->resetSessionWithFlash('join_warning', $message);
+                    $this->jsonResponse([
+                        'ok' => false,
+                        'error' => $message,
+                        'session_revoked' => true,
+                        'redirect_url' => '/campaigns/join',
+                    ], $statusCode);
+                    exit;
+                }
+
+                if ($this->isPost()) {
+                    $this->destroyCurrentSession();
+                    $this->renderForbidden(
+                        $message,
+                        $statusCode,
+                        $isKicked
+                            ? $this->t('errors.guest_kicked_title')
+                            : $this->t('errors.auth_required_title'),
+                    );
+                    exit;
+                }
+
+                $this->resetSessionWithFlash('join_warning', $message);
+                $this->redirect('/campaigns/join');
             }
 
             $userId = $this->getCurrentUserId();
@@ -448,6 +531,7 @@ abstract class AppController
                     'ok' => false,
                     'error' => $message,
                     'session_revoked' => true,
+                    'redirect_url' => '/login',
                 ], $statusCode);
                 exit;
             }
@@ -586,6 +670,11 @@ abstract class AppController
 
         $this->setGuestCharacterId($characterId);
 
+        $guestSession = $this->findCurrentGuestSession();
+        if ($guestSession !== null && $guestSession->isActive() && $guestSession->characterId() !== $characterId) {
+            $this->getGuestSessionRepository()->updateCharacterId($guestSession->id(), $characterId);
+        }
+
         return $characterId;
     }
 
@@ -628,6 +717,20 @@ abstract class AppController
         }
 
         if ($role === 'guest') {
+            $guestSession = $this->findCurrentGuestSession();
+            if (
+                $guestSession === null
+                || !$guestSession->isActive()
+                || $guestSession->campaignId() !== $this->getGuestCampaignId()
+            ) {
+                $isKicked = $guestSession !== null && $guestSession->isKicked();
+                $this->resetSessionWithFlash(
+                    'join_warning',
+                    ($isKicked && !$this->isPost()) ? $this->t('errors.guest_kicked') : null,
+                );
+                return;
+            }
+
             $this->redirect('/campaigns/' . $this->getGuestCampaignId());
         }
     }

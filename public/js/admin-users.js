@@ -41,6 +41,26 @@
         return meta ? (meta.getAttribute('content') || '') : '';
     }
 
+    function resolveSafeRedirectUrl(rawUrl, fallback = '/login') {
+        if (typeof rawUrl === 'string') {
+            const trimmed = rawUrl.trim();
+            if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+                return trimmed;
+            }
+        }
+
+        return fallback;
+    }
+
+    function handleRevokedSession(response, data) {
+        if (response.status === 401 || (data && data.session_revoked === true)) {
+            window.location.assign(resolveSafeRedirectUrl(data ? data.redirect_url : null, '/login'));
+            return true;
+        }
+
+        return false;
+    }
+
     function announce(message) {
         if (liveEl) {
             liveEl.textContent = message;
@@ -256,6 +276,10 @@
                 data = null;
             }
 
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
             if (!response.ok || !data || data.ok !== true || !Array.isArray(data.users)) {
                 const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                     ? data.error
@@ -302,6 +326,10 @@
                 data = await response.json();
             } catch (parseError) {
                 data = null;
+            }
+
+            if (handleRevokedSession(response, data)) {
+                return;
             }
 
             if (!response.ok || !data || data.ok !== true || !data.user) {
@@ -389,6 +417,10 @@
                 data = null;
             }
 
+            if (handleRevokedSession(response, data)) {
+                return;
+            }
+
             const errMsg = data && typeof data.error === 'string' && data.error.trim() !== ''
                 ? data.error
                 : tr('delete_error', {}, 'Could not delete user account.');
@@ -416,7 +448,11 @@
     }
 
     if (deleteCancelBtn) {
-        deleteCancelBtn.addEventListener('click', closeDeleteDialog);
+        deleteCancelBtn.addEventListener('click', () => {
+            if (!isDeleting) {
+                closeDeleteDialog();
+            }
+        });
     }
 
     if (deleteConfirmBtn) {
@@ -424,8 +460,14 @@
     }
 
     if (deleteDialog) {
+        deleteDialog.addEventListener('cancel', (event) => {
+            if (isDeleting) {
+                event.preventDefault();
+            }
+        });
+
         deleteDialog.addEventListener('click', (event) => {
-            if (event.target === deleteDialog) {
+            if (!isDeleting && event.target === deleteDialog) {
                 closeDeleteDialog();
             }
         });

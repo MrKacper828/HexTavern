@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Model\User;
 use App\Repository\CharacterRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\UserRepository;
 use JsonException;
 use PDOException;
@@ -15,8 +16,9 @@ final class AdminUserController extends AppController
     public function __construct(
         ?UserRepository $userRepository = null,
         ?CharacterRepository $characterRepository = null,
+        ?GuestSessionRepository $guestSessionRepository = null,
     ) {
-        parent::__construct($characterRepository, $userRepository ?? new UserRepository());
+        parent::__construct($characterRepository, $userRepository ?? new UserRepository(), null, $guestSessionRepository);
     }
 
     public function index(): void

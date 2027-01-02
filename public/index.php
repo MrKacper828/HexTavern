@@ -13,6 +13,7 @@ use App\Repository\CampaignRepository;
 use App\Repository\CharacterRepository;
 use App\Repository\DiceRollRepository;
 use App\Repository\DmNoteRepository;
+use App\Repository\GuestSessionRepository;
 use App\Repository\PasswordResetTokenRepository;
 use App\Repository\PendingRegistrationRepository;
 use App\Repository\UserRepository;
@@ -110,6 +111,7 @@ $routing->registerControllerFactory(
             new PasswordResetTokenRepository($connection),
             new VerificationCodeService(),
             new MailService(),
+            new GuestSessionRepository($connection),
         );
     },
 );
@@ -125,6 +127,7 @@ $routing->registerControllerFactory(
             new DiceRollRepository($connection),
             new DmNoteRepository($connection),
             new UserRepository($connection),
+            new GuestSessionRepository($connection),
         );
     },
 );
@@ -140,6 +143,7 @@ $routing->registerControllerFactory(
             new DmNoteRepository($connection),
             new CharacterRepository($connection),
             new UserRepository($connection),
+            new GuestSessionRepository($connection),
         );
     },
 );
@@ -154,6 +158,7 @@ $routing->registerControllerFactory(
             new CharacterRepository($connection),
             new AvatarUploader(),
             new UserRepository($connection),
+            new GuestSessionRepository($connection),
         );
     },
 );
@@ -166,6 +171,7 @@ $routing->registerControllerFactory(
         return new AdminUserController(
             new UserRepository($connection),
             new CharacterRepository($connection),
+            new GuestSessionRepository($connection),
         );
     },
 );
@@ -193,6 +199,8 @@ $routing->get('/campaigns/join', CampaignController::class, 'join');
 $routing->post('/campaigns/join', CampaignController::class, 'joinPost');
 $routing->get('/campaigns/{id}', CampaignController::class, 'show');
 $routing->get('/campaigns/{id}/state', GameTableController::class, 'tableState');
+$routing->patch('/campaigns/{id}/lock', GameTableController::class, 'toggleLock');
+$routing->post('/campaigns/{id}/guests/{guestSessionId}/kick', GameTableController::class, 'kickGuest');
 $routing->get('/campaigns/{id}/rolls', GameTableController::class, 'listRolls');
 $routing->post('/campaigns/{id}/rolls', GameTableController::class, 'storeRoll');
 $routing->delete('/campaigns/{id}/rolls', GameTableController::class, 'clearRolls');
