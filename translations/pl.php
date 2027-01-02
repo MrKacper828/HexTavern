@@ -285,6 +285,7 @@ return [
         'error_username_required' => 'Podaj nazwę gracza.',
         'error_username_length' => 'Nazwa gracza musi mieć od 2 do 50 znaków.',
         'error_campaign_not_found' => 'Nie znaleziono kampanii dla podanego kodu pokoju.',
+        'error_campaign_locked' => 'To lobby kampanii jest obecnie zablokowane przez Mistrza Gry.',
     ],
     'table' => [
         'default_campaign_name' => 'Stół gry',
@@ -352,6 +353,9 @@ return [
         'error_note_content_type' => 'Treść notatki musi być tekstem.',
         'error_note_content_max' => 'Treść notatki nie może przekraczać :max znaków.',
         'error_campaign_not_found' => 'Nie znaleziono kampanii.',
+        'error_is_locked_bool' => 'Pole is_locked musi być wartością logiczną.',
+        'lobby_locked_success' => 'Pokój został zablokowany. Nowi goście nie mogą dołączyć, dopóki go nie odblokujesz.',
+        'lobby_unlocked_success' => 'Pokój został odblokowany. Nowi goście mogą dołączać za pomocą kodu pokoju.',
     ],
     'upload' => [
         'too_large' => 'Obraz portretu jest zbyt duży (maksymalny rozmiar to 2 MB).',

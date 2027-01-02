@@ -76,11 +76,83 @@ final class GameTableController extends AppController
 
         $this->jsonResponse([
             'ok' => true,
+            'is_locked' => $campaign->isLocked(),
             'players' => $players,
             'rolls' => array_map(
                 static fn (DiceRoll $roll): array => $roll->toApiArray(),
                 $rolls,
             ),
+        ]);
+    }
+
+    public function toggleLock(int $id): void
+    {
+        $this->requireDm(true);
+
+        if (!$this->verifyCsrfOrFail(true)) {
+            return;
+        }
+
+        $campaign = $this->findAuthorizedCampaign($id, true);
+        if ($campaign === null) {
+            return;
+        }
+
+        $rawBody = trim((string) file_get_contents('php://input'));
+        $targetLocked = !$campaign->isLocked();
+
+        if ($rawBody !== '') {
+            try {
+                $payload = json_decode($rawBody, true, 16, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                $this->jsonResponse([
+                    'ok' => false,
+                    'error' => $this->t('table.error_invalid_json'),
+                ], 400);
+                return;
+            }
+
+            if (!is_array($payload)) {
+                $this->jsonResponse([
+                    'ok' => false,
+                    'error' => $this->t('table.error_invalid_json'),
+                ], 400);
+                return;
+            }
+
+            if (array_key_exists('is_locked', $payload)) {
+                if (!is_bool($payload['is_locked'])) {
+                    $this->jsonResponse([
+                        'ok' => false,
+                        'error' => $this->t('table.error_is_locked_bool'),
+                    ], 422);
+                    return;
+                }
+
+                $targetLocked = $payload['is_locked'];
+            }
+        }
+
+        $updated = $this->campaignRepository->setLocked($id, $targetLocked);
+        if ($updated === null) {
+            $this->jsonResponse([
+                'ok' => false,
+                'error' => $this->t('table.error_campaign_not_found'),
+            ], 404);
+            return;
+        }
+
+        error_log(sprintf(
+            '[HexTavern][Lobby] Actor id=%d set campaign id=%d is_locked=%s',
+            $this->getCurrentUserId() ?? 0,
+            $updated->id(),
+            $updated->isLocked() ? 'true' : 'false',
+        ));
+
+        $this->jsonResponse([
+            'ok' => true,
+            'is_locked' => $updated->isLocked(),
+            'message' => $this->t($updated->isLocked() ? 'table.lobby_locked_success' : 'table.lobby_unlocked_success'),
         ]);
     }
 

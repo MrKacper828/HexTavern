@@ -280,6 +280,7 @@ return [
         'error_username_required' => 'Please enter a username.',
         'error_username_length' => 'Username must be between 2 and 50 characters.',
         'error_campaign_not_found' => 'No campaign found for this room code.',
+        'error_campaign_locked' => 'This campaign lobby is currently locked by the Dungeon Master.',
     ],
     'table' => [
         'default_campaign_name' => 'Campaign Table',
@@ -346,6 +347,9 @@ return [
         'error_note_content_type' => 'Note content must be a string.',
         'error_note_content_max' => 'Note content cannot exceed :max characters.',
         'error_campaign_not_found' => 'Campaign not found.',
+        'error_is_locked_bool' => 'Field is_locked must be a boolean.',
+        'lobby_locked_success' => 'Lobby locked. New guests cannot join until you unlock it.',
+        'lobby_unlocked_success' => 'Lobby unlocked. New guests can join with the room code.',
     ],
     'upload' => [
         'too_large' => 'Portrait image is too large (maximum size is 2 MB).',

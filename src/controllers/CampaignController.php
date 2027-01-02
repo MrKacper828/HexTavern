@@ -278,6 +278,19 @@ final class CampaignController extends AppController
             return;
         }
 
+        if ($campaign->isLocked()) {
+            http_response_code(403);
+            $this->render('join', [
+                'pageTitle' => $this->t('join.page_title'),
+                'errors' => [$this->t('join.error_campaign_locked')],
+                'old' => [
+                    'room_code' => $roomCode,
+                    'username' => $username,
+                ],
+            ]);
+            return;
+        }
+
         $this->ensureSession();
         session_regenerate_id(true);
 
