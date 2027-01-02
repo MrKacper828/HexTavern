@@ -9,6 +9,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 use App\Database;
+use App\Repository\GuestSessionRepository;
 use App\Repository\PasswordResetTokenRepository;
 use App\Repository\PendingRegistrationRepository;
 
@@ -35,12 +36,14 @@ try {
 
     $deletedPending = (new PendingRegistrationRepository($connection))->deleteExpired();
     $deletedResetTokens = (new PasswordResetTokenRepository($connection))->deleteExpiredOrUsed();
+    $deletedGuestSessions = (new GuestSessionRepository($connection))->deleteExpired();
 
     $line = sprintf(
-        '[%s] Cleanup finished: pending_registrations=%d, password_reset_tokens=%d',
+        '[%s] Cleanup finished: pending_registrations=%d, password_reset_tokens=%d, guest_sessions=%d',
         $timestamp,
         $deletedPending,
         $deletedResetTokens,
+        $deletedGuestSessions,
     );
 
     fwrite(STDOUT, $line . PHP_EOL);

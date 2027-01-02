@@ -42,6 +42,12 @@ $navbarContent = ob_get_clean();
             <?= $escape($translate('join.description')) ?>
         </p>
 
+        <?php if (!empty($warningMessage)): ?>
+            <div class="form-warning" role="status">
+                <p class="form-warning-item"><?= $escape($warningMessage) ?></p>
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($errors)): ?>
             <div class="form-errors" role="alert">
                 <?php foreach ($errors as $error): ?>
